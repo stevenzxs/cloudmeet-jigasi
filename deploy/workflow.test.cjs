@@ -21,7 +21,7 @@ test('release workflow is manual, serialized, main-only and release-only', () =>
   assert.match(workflow, /gh\s+release\s+create/);
   assert.match(workflow, /gh\s+release\s+create\s+"v\$VERSION"/);
   assert.match(workflow, /cloudmeet-jigasi-\$VERSION\.tar\.gz/);
-  assert.match(workflow, /mv\s+"\$root_dir"\/jigasi-\*\.jar\s+"\$root_dir\/jigasi\.jar"/);
+  assert.match(workflow, /mv\s+"\$root_dir\/jigasi-1\.1-SNAPSHOT\.jar"\s+"\$root_dir\/jigasi\.jar"/);
   assert.match(workflow, /needs:\s*\[allocate, build-archive, publish-image\]/);
   assert.match(workflow, /packages:\s*write/);
   assert.match(workflow, /publish-image:\n\s+needs:\s*allocate/);

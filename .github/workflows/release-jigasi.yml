@@ -76,7 +76,8 @@ jobs:
           unzip -q target/jigasi-linux-x64-1.1-SNAPSHOT.zip -d "$RUNNER_TEMP/jigasi-package"
           root_dir="$RUNNER_TEMP/jigasi-package/jigasi-linux-x64-1.1-SNAPSHOT"
           # jigasi.sh expects the application jar at the package root as jigasi.jar
-          mv "$root_dir"/jigasi-*.jar "$root_dir/jigasi.jar"
+          # (the other root jars are the native-library assemblies used by checkNatives)
+          mv "$root_dir/jigasi-1.1-SNAPSHOT.jar" "$root_dir/jigasi.jar"
           tar -czf "$RUNNER_TEMP/cloudmeet-jigasi-$VERSION.tar.gz" -C "$root_dir" .
 
       - name: Upload archive artifact
