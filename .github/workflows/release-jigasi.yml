@@ -1,0 +1,181 @@
+name: Release CloudMeet Jigasi
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: jigasi-release
+  cancel-in-progress: false
+
+jobs:
+  allocate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.allocate.outputs.version }}
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Allocate release version
+        id: allocate
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          result="$(node deploy/version-ledger.cjs --ledger=deploy/version-ledger.json --run-id="$RUN_ID" --output="$RUNNER_TEMP/version-result.json")"
+          version="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).version)' "$result")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Commit allocated version
+        id: commit
+        env:
+          VERSION: ${{ steps.allocate.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/version-ledger.json
+          git commit -m "chore: allocate Jigasi release $VERSION"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:main
+
+  build-archive:
+    needs: allocate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout allocated release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.allocate.outputs.commit_sha }}
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build Maven package
+        # Tests of this legacy codebase are not part of the release gate; the
+        # assembly is enabled explicitly because the pom skips it by default.
+        run: mvn --batch-mode -DskipTests -Dassembly.skipAssembly=false install
+
+      - name: Package CloudMeet tarball
+        shell: bash
+        env:
+          VERSION: ${{ needs.allocate.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/jigasi-package"
+          unzip -q target/jigasi-linux-x64-1.1-SNAPSHOT.zip -d "$RUNNER_TEMP/jigasi-package"
+          root_dir="$RUNNER_TEMP/jigasi-package/jigasi-linux-x64-1.1-SNAPSHOT"
+          # jigasi.sh expects the application jar at the package root as jigasi.jar
+          mv "$root_dir"/jigasi-*.jar "$root_dir/jigasi.jar"
+          tar -czf "$RUNNER_TEMP/cloudmeet-jigasi-$VERSION.tar.gz" -C "$root_dir" .
+
+      - name: Upload archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudmeet-jigasi-${{ needs.allocate.outputs.version }}
+          path: ${{ runner.temp }}/cloudmeet-jigasi-${{ needs.allocate.outputs.version }}.tar.gz
+          if-no-files-found: error
+
+  publish-image:
+    needs: allocate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build-push.outputs.digest }}
+      image: ${{ steps.image-name.outputs.image }}
+    steps:
+      - name: Checkout allocated release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.allocate.outputs.commit_sha }}
+
+      - name: Set image name
+        id: image-name
+        run: echo "image=ghcr.io/stevenzxs/cloudmeet-jigasi" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/stevenzxs/cloudmeet-jigasi
+          tags: |
+            type=raw,value=${{ needs.allocate.outputs.version }}
+            type=raw,value=v${{ needs.allocate.outputs.version }}
+
+      - name: Build and publish multi-platform image
+        id: build-push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            JIGASI_VERSION=${{ needs.allocate.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Record image reference
+        env:
+          IMAGE: ${{ steps.image-name.outputs.image }}
+          VERSION: ${{ needs.allocate.outputs.version }}
+          DIGEST: ${{ steps.build-push.outputs.digest }}
+        run: |
+          {
+            echo "### Container image"
+            echo "- Tag: \`${IMAGE}:${VERSION}\` (also \`${IMAGE}:v${VERSION}\`)"
+            echo "- Immutable digest: \`${IMAGE}@${DIGEST}\`"
+            echo "- Platforms: \`linux/amd64\`, \`linux/arm64\`"
+            echo "- Compose reference: \`IMAGE_JIGASI=${IMAGE}@${DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-release:
+    needs: [allocate, build-archive, publish-image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download archive artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudmeet-jigasi-${{ needs.allocate.outputs.version }}
+          path: release-assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.allocate.outputs.version }}
+          IMAGE: ${{ needs.publish-image.outputs.image }}
+          IMAGE_DIGEST: ${{ needs.publish-image.outputs.digest }}
+        run: >-
+          gh release create "v$VERSION" "release-assets/cloudmeet-jigasi-$VERSION.tar.gz"
+          --repo "$GITHUB_REPOSITORY" --title "CloudMeet Jigasi $VERSION"
+          --notes "Versioned CloudMeet Jigasi archive for systemd deployments.
+          Multi-platform container image: ${IMAGE}:${VERSION} (also ${IMAGE}:v${VERSION});
+          immutable digest: ${IMAGE}@${IMAGE_DIGEST}
+          (use the digest reference for IMAGE_JIGASI in Compose deployments).
+          Runtime configuration (XMPP/SIP accounts and passwords) is provided
+          separately at deployment time, never baked into the archive or image."

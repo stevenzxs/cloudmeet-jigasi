@@ -1,0 +1,16 @@
+#!/command/with-contenv bash
+
+if [[ -z "$JIGASI_XMPP_PASSWORD" ]]; then
+    echo 'FATAL ERROR: Jigasi XMPP password must be set (JIGASI_XMPP_PASSWORD)'
+    exit 1
+fi
+
+if [[ -z "$JIGASI_SIP_PASSWORD" ]]; then
+    echo 'FATAL ERROR: Jigasi SIP password must be set (JIGASI_SIP_PASSWORD)'
+    exit 1
+fi
+
+mkdir -p /run/jigasi/config /run/jigasi/log
+cp -r /config/. /run/jigasi/config
+tpl /defaults/sip-communicator.properties > /run/jigasi/config/sip-communicator.properties
+chown -R s6:s6 /run/jigasi

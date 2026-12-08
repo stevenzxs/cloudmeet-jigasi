@@ -1,0 +1,13 @@
+#!/command/with-contenv bash
+
+DAEMON=/usr/share/jigasi/jigasi.sh
+DAEMON_DIR=/usr/share/jigasi
+
+: "${JIGASI_PORT_MIN:=10000}"
+: "${JIGASI_PORT_MAX:=20000}"
+
+JIGASI_CMD="exec $DAEMON --configdir=/run/jigasi --configdirname=config --logdir=/run/jigasi/log --min-port=$JIGASI_PORT_MIN --max-port=$JIGASI_PORT_MAX"
+
+[ -n "$JIGASI_LOG_FILE" ] && JIGASI_CMD="$JIGASI_CMD 2>&1 | tee -a $JIGASI_LOG_FILE"
+
+exec /bin/bash -c "cd $DAEMON_DIR; JAVA_SYS_PROPS=\"$JAVA_SYS_PROPS\" $JIGASI_CMD"

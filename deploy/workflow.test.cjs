@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+test('release workflow is manual, serialized, main-only and release-only', () => {
+  const workflow = fs.readFileSync('.github/workflows/release-jigasi.yml', 'utf8');
+  assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:/m);
+  assert.match(workflow, /if:\s*github\.ref\s*==\s*'refs\/heads\/main'/);
+  assert.match(workflow, /cancel-in-progress:\s*false/);
+  assert.match(workflow, /contents:\s*write/);
+  assert.match(workflow, /setup-java/);
+  assert.match(workflow, /distribution:\s*temurin/);
+  assert.match(workflow, /java-version:\s*['"]?17/);
+  assert.match(workflow, /mvn\s+--batch-mode\s+-DskipTests\s+-Dassembly\.skipAssembly=false\s+install/);
+  assert.match(workflow, /git\s+push/);
+  assert.match(workflow, /commit_sha:\s*\$\{\{\s*steps\.commit\.outputs\.commit_sha\s*\}\}/);
+  assert.match(workflow, /git\s+rev-parse\s+HEAD/);
+  assert.match(workflow, /ref:\s*\$\{\{\s*needs\.allocate\.outputs\.commit_sha\s*\}\}/);
+  assert.match(workflow, /actions\/upload-artifact@v4/);
+  assert.match(workflow, /actions\/download-artifact@v4/);
+  assert.match(workflow, /gh\s+release\s+create/);
+  assert.match(workflow, /gh\s+release\s+create\s+"v\$VERSION"/);
+  assert.match(workflow, /cloudmeet-jigasi-\$VERSION\.tar\.gz/);
+  assert.match(workflow, /mv\s+"\$root_dir"\/jigasi-\*\.jar\s+"\$root_dir\/jigasi\.jar"/);
+  assert.match(workflow, /needs:\s*\[allocate, build-archive, publish-image\]/);
+  assert.match(workflow, /packages:\s*write/);
+  assert.match(workflow, /publish-image:\n\s+needs:\s*allocate/);
+  assert.match(workflow, /image=ghcr\.io\/stevenzxs\/cloudmeet-jigasi/);
+  assert.match(workflow, /images:\s*ghcr\.io\/stevenzxs\/cloudmeet-jigasi/);
+  assert.match(workflow, /docker\/setup-qemu-action@v3/);
+  assert.match(workflow, /docker\/setup-buildx-action@v3/);
+  assert.match(workflow, /docker\/login-action@v3/);
+  assert.match(workflow, /registry:\s*ghcr\.io/);
+  assert.match(workflow, /docker\/metadata-action@v5/);
+  assert.match(workflow, /docker\/build-push-action@v6/);
+  assert.match(workflow, /file:\s*\.\/docker\/Dockerfile/);
+  assert.match(workflow, /platforms:\s*linux\/amd64,linux\/arm64/);
+  assert.match(workflow, /push:\s*true/);
+  assert.match(workflow, /type=raw,value=\$\{\{\s*needs\.allocate\.outputs\.version\s*\}\}/);
+  assert.match(workflow, /type=raw,value=v\$\{\{\s*needs\.allocate\.outputs\.version\s*\}\}/);
+  assert.match(workflow, /steps\.build-push\.outputs\.digest/);
+  assert.match(workflow, /GITHUB_STEP_SUMMARY/);
+  assert.match(workflow, /IMAGE_JIGASI=\$\{IMAGE\}@\$\{DIGEST\}/);
+  assert.match(workflow, /\$\{IMAGE\}@\$\{IMAGE_DIGEST\}/);
+  assert.match(workflow, /JIGASI_VERSION=\$\{\{\s*needs\.allocate\.outputs\.version\s*\}\}/);
+  assert.doesNotMatch(workflow, /deploy-jigasi\.sh|systemctl|ssh\s|scp\s/i);
+  assert.doesNotMatch(workflow, /workflow_dispatch:\s*\n\s+inputs:/);
+  assert.doesNotMatch(workflow, /JIGASI_SIP_PASSWORD|JIGASI_XMPP_PASSWORD|XMPP_AUTH_PASSWORD/);
+});
+
+test('Dockerfile builds a deployment-neutral image with runtime config external', () => {
+  const dockerfile = fs.readFileSync('docker/Dockerfile', 'utf8');
+  const dockerignore = fs.readFileSync('.dockerignore', 'utf8');
+  assert.match(dockerfile, /FROM (--platform=\$BUILDPLATFORM )?maven:3\.9-eclipse-temurin-17 AS build/);
+  assert.match(dockerfile, /FROM \$\{JITSI_REPO\}\/base-java:\$\{BASE_TAG\}/);
+  assert.match(dockerfile, /COPY --from=build \/opt\/jigasi \/usr\/share\/jigasi/);
+  assert.match(dockerfile, /COPY docker\/rootfs\/ \//);
+  assert.match(dockerfile, /VOLUME \/config/);
+  assert.match(dockerfile, /USER s6/);
+  assert.match(dockerfile, /JIGASI_VERSION=dev/);
+  assert.doesNotMatch(dockerfile, /JIGASI_SIP_PASSWORD|JIGASI_XMPP_PASSWORD|PASSWORD=/);
+  assert.match(dockerignore, /^\.git$/m);
+  assert.match(dockerignore, /^target$/m);
+  assert.match(dockerignore, /^deploy$/m);
+});
+
+test('version ledger starts at the initial release baseline', () => {
+  const ledger = JSON.parse(fs.readFileSync('deploy/version-ledger.json', 'utf8'));
+  assert.equal(ledger.schemaVersion, 1);
+  assert.equal(ledger.version, '0.0.0');
+  assert.equal(ledger.lastAllocation, null);
+});
