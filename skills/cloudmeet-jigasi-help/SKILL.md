@@ -1,6 +1,6 @@
 ---
 name: cloudmeet-jigasi-help
-description: Use when the user asks to release or deploy CloudMeet Jigasi, inspect its release workflow, or perform the post-release systemd deployment handoff. Remote deployment is only through ssh-mcp-server and only after explicit confirmation.
+description: Use when the user asks to release or deploy CloudMeet Jigasi, inspect its release workflow, configure its Bailian (百炼) streaming ASR / transcription, or perform the post-release systemd deployment handoff. Remote deployment is only through ssh-mcp-server and only after explicit confirmation.
 ---
 
 # CloudMeet Jigasi Release and Deployment
@@ -13,6 +13,7 @@ description: Use when the user asks to release or deploy CloudMeet Jigasi, inspe
 - The same workflow publishes a multi-platform (`linux/amd64`, `linux/arm64`) GHCR image `ghcr.io/stevenzxs/cloudmeet-jigasi` built from the allocated release commit, tagged `<version>` and `v<version>`. The immutable digest-pinned reference `ghcr.io/stevenzxs/cloudmeet-jigasi@sha256:<digest>` is recorded in the Actions run summary and the GitHub Release notes; use that exact reference for `IMAGE_JIGASI` in Compose-based deployments.
 - The release workflow allocates a version and builds a GitHub Release plus the GHCR image; it never deploys to a server.
 - XMPP/SIP credentials and all other runtime configuration must remain external to the archive and the image. The image renders `sip-communicator.properties` from environment variables at container start (`JIGASI_XMPP_PASSWORD`, `JIGASI_SIP_PASSWORD`, ...), never from build inputs.
+- Bailian (百炼) streaming ASR: enabled by default (`JIGASI_BAILIAN_ASR_ENABLED` defaults to `true`) and fail-closed — the container refuses to start transcription unless both `JIGASI_BAILIAN_API_KEY` and `BAILIAN_WORKSPACE_ID` (Beijing Workspace) are provided. Optional: `JIGASI_BAILIAN_ASR_MODEL` (default `qwen-audio-3.0-asr-flash-streaming`). Audio recording stays disabled; final transcripts (TXT/JSON) are written under `JIGASI_TRANSCRIPT_DIR` (default `/var/lib/jigasi/transcripts`) with private permissions and a 7-day retention enforced by the `transcript-cleanup` s6 service (hourly sweep via `.cloudmeet-expiry` markers).
 
 ## Release workflow
 
