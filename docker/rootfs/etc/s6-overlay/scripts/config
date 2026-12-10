@@ -5,8 +5,8 @@ if [[ -z "$JIGASI_XMPP_PASSWORD" ]]; then
     exit 1
 fi
 
-if [[ -z "$JIGASI_SIP_PASSWORD" ]]; then
-    echo 'FATAL ERROR: Jigasi SIP password must be set (JIGASI_SIP_PASSWORD)'
+if [[ "${JIGASI_SIP_ENABLED:-false}" == "true" && -z "$JIGASI_SIP_PASSWORD" ]]; then
+    echo 'FATAL ERROR: Jigasi SIP password must be set when SIP is enabled (JIGASI_SIP_PASSWORD)'
     exit 1
 fi
 
