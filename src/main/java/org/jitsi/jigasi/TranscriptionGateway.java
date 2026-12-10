@@ -43,6 +43,8 @@ public class TranscriptionGateway
      */
     private static final String CUSTOM_TRANSCRIPTION_SERVICE_PROP
         = "org.jitsi.jigasi.transcription.customService";
+    private static final String BAILIAN_TRANSCRIPTION_ENABLED_PROP
+        = BailianStreamingTranscriptionService.P_ENABLED;
 
     /**
      * Class which manages the desired {@link TranscriptPublisher} and
@@ -89,8 +91,20 @@ public class TranscriptionGateway
                 .getString(
                     CUSTOM_TRANSCRIPTION_SERVICE_PROP,
                     null);
+        boolean bailianEnabled
+            = JigasiBundleActivator.getConfigurationService()
+                .getBoolean(BAILIAN_TRANSCRIPTION_ENABLED_PROP, true);
         TranscriptionService service = null;
-        if (customTranscriptionServiceClass != null)
+        if (bailianEnabled)
+        {
+            service = new BailianStreamingTranscriptionService();
+            if (!service.isConfiguredProperly())
+            {
+                throw new IllegalStateException(
+                    "Bailian ASR is enabled but is not configured properly");
+            }
+        }
+        else if (customTranscriptionServiceClass != null)
         {
             try
             {
@@ -99,7 +113,9 @@ public class TranscriptionGateway
             }
             catch(Exception e)
             {
-                logger.error("Cannot instantiate custom transcription service");
+                logger.error("Cannot instantiate custom transcription service", e);
+                throw new IllegalStateException(
+                    "Cannot instantiate configured custom transcription service", e);
             }
         }
 

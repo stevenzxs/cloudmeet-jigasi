@@ -361,6 +361,15 @@ public class Participant
     }
 
     /**
+     * Gets the audio format observed for this participant, if audio has arrived.
+     * @return the audio format or null before the first audio packet
+     */
+    public AudioFormat getAudioFormat()
+    {
+        return audioFormat;
+    }
+
+    /**
      * Get the source language code of the transcription for
      * this {@link Participant}.
      *

@@ -44,7 +44,10 @@ RUN chmod 0755 \
     /usr/share/jigasi/jigasi.sh \
     /etc/s6-overlay/scripts/config \
     /etc/s6-overlay/scripts/jigasi \
-    /usr/local/bin/healthcheck.sh
+    /usr/local/bin/healthcheck.sh \
+    /usr/local/bin/cleanup-transcripts.sh \
+    /usr/local/bin/cleanup-transcripts-loop.sh \
+    /etc/s6-overlay/s6-rc.d/transcript-cleanup/run
 
 # UDP media port range used by the SIP sessions (--min-port/--max-port).
 EXPOSE 10000-20000/udp

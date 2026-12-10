@@ -76,6 +76,11 @@
       <artifactId>jetty-server</artifactId>
       <version>9.4.15.v20190215</version>
     </dependency>
+    <dependency>
+      <groupId>org.eclipse.jetty.websocket</groupId>
+      <artifactId>websocket-client</artifactId>
+      <version>9.4.15.v20190215</version>
+    </dependency>
 
     <!-- org.jitsi -->
     <dependency>

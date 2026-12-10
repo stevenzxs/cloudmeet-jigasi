@@ -29,6 +29,7 @@ import org.jitsi.utils.logging.*;
 
 import java.io.*;
 import java.nio.file.*;
+import java.nio.file.attribute.*;
 import java.time.*;
 import java.util.*;
 
@@ -284,16 +285,32 @@ public abstract class AbstractTranscriptPublisher<T>
             return;
         }
 
+        setPrivatePermissions(subDirectoryPath, "rwx------");
+
         // and finally we can save the transcript
         File t = new File(subDirectoryPath.toString(), fileName);
         try(FileWriter writer = new FileWriter(t))
         {
             writer.write(transcript);
-            logger.info("Wrote final transcript to " + t);
+            setPrivatePermissions(t.toPath(), "rw-------");
+            logger.info("Wrote final transcript file");
         }
         catch(IOException e)
         {
-            logger.warn("Unable to write transcript to file " + t, e);
+            logger.warn("Unable to write transcript file", e);
+        }
+    }
+
+    private static void setPrivatePermissions(Path path, String permissions)
+    {
+        try
+        {
+            Files.setPosixFilePermissions(path,
+                PosixFilePermissions.fromString(permissions));
+        }
+        catch (UnsupportedOperationException | IOException e)
+        {
+            logger.warn("Unable to enforce transcript file permissions");
         }
     }
 
@@ -801,9 +818,35 @@ public abstract class AbstractTranscriptPublisher<T>
                 this.recorder.stop();
             }
 
+            ensureTranscriptDirectoryExpiry(getDirPath(), Instant.now());
+
             doPublish(transcript);
 
             maybeExecuteBashScripts();
+        }
+
+        private void ensureTranscriptDirectoryExpiry(String directory,
+                                                      Instant publishedAt)
+        {
+            Path transcriptDirectory = Paths.get(getLogDirPath(), directory);
+            Path marker = transcriptDirectory.resolve(".cloudmeet-expiry");
+            try
+            {
+                Files.createDirectories(transcriptDirectory);
+                if (!Files.exists(marker))
+                {
+                    Files.write(marker,
+                        Collections.singleton(
+                            publishedAt.plus(Duration.ofDays(7)).toString()),
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                }
+                setPrivatePermissions(marker, "rw-------");
+            }
+            catch (IOException e)
+            {
+                throw new IllegalStateException(
+                    "Unable to establish transcript retention metadata", e);
+            }
         }
 
         /**
