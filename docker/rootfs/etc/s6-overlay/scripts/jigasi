@@ -8,6 +8,14 @@ DAEMON_DIR=/usr/share/jigasi
 
 JIGASI_CMD="exec $DAEMON --configdir=/run/jigasi --configdirname=config --logdir=/run/jigasi/log --min-port=$JIGASI_PORT_MIN --max-port=$JIGASI_PORT_MAX"
 
+# The external XMPP component (call control) needs a matching prosody
+# component definition, which this stack does not provide; brewery-based
+# transcription works over the client connection. Run with --nocomponent
+# unless a component is explicitly enabled.
+if [[ "${JIGASI_COMPONENT_ENABLED:-false}" != "true" ]]; then
+    JIGASI_CMD="$JIGASI_CMD --nocomponent"
+fi
+
 [ -n "$JIGASI_LOG_FILE" ] && JIGASI_CMD="$JIGASI_CMD 2>&1 | tee -a $JIGASI_LOG_FILE"
 
 exec /bin/bash -c "cd $DAEMON_DIR; JAVA_SYS_PROPS=\"$JAVA_SYS_PROPS\" $JIGASI_CMD"
