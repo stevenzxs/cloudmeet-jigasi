@@ -193,6 +193,8 @@ public class CallControlMucActivator
         properties.put(ProtocolProviderFactory.PASSWORD, password);
         properties.put(JabberAccountID.ANONYMOUS_AUTH, "false");
         properties.put(ProtocolProviderFactory.IS_ACCOUNT_DISABLED, "false");
+        properties.put(ProtocolProviderFactory.RESOURCE_PRIORITY, "30");
+        properties.put(ProtocolProviderFactory.AUTO_GENERATE_RESOURCE, "true");
         properties.put(ROOM_NAME_ACCOUNT_PROP, brewery);
 
         ProtocolProviderFactory xmppProviderFactory
