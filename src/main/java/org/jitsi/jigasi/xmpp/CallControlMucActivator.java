@@ -128,6 +128,91 @@ public class CallControlMucActivator
             transcriptionGateway.addGatewayListener(this);
             this.callControl.setTranscriptionGateway(transcriptionGateway);
         }
+
+        ensureBreweryProvider(config);
+    }
+
+    /**
+     * When running with --nocomponent no XMPP account is created at startup,
+     * so nothing would ever join the brewery room. Create an authenticated
+     * provider from the org.jitsi.jigasi.xmpp.acc configuration when the
+     * brewery is enabled and no authenticated Jabber provider exists yet.
+     *
+     * @param config the configuration service
+     */
+    private void ensureBreweryProvider(ConfigurationService config)
+    {
+        Collection<ServiceReference<ProtocolProviderService>> refs
+            = ServiceUtils.getServiceReferences(
+                osgiContext, ProtocolProviderService.class);
+
+        if (refs != null)
+        {
+            for (ServiceReference<ProtocolProviderService> ref : refs)
+            {
+                ProtocolProviderService pps = osgiContext.getService(ref);
+                if (ProtocolNames.JABBER.equals(pps.getProtocolName())
+                    && pps.getAccountID() instanceof JabberAccountID
+                    && !((JabberAccountID) pps.getAccountID())
+                            .isAnonymousAuthUsed())
+                {
+                    // An authenticated provider already exists; it will join
+                    // the brewery once registered.
+                    return;
+                }
+            }
+        }
+
+        String prefix = "org.jitsi.jigasi.xmpp.acc";
+        String userId = config.getString(prefix + ".USER_ID");
+        String password = config.getString(prefix + ".PASS");
+        String brewery = config.getString(prefix + "." + ROOM_NAME_ACCOUNT_PROP);
+
+        if (isNullOrEmpty(userId) || isNullOrEmpty(password)
+            || isNullOrEmpty(brewery))
+        {
+            logger.warn("MUC call control enabled, but the XMPP account is"
+                + " incomplete (USER_ID/PASS/BREWERY); not joining brewery");
+            return;
+        }
+
+        Map<String, String> properties = new HashMap<>();
+        for (String name : config.getPropertyNamesByPrefix(prefix, false))
+        {
+            String key = name.substring(prefix.length() + 1);
+            // The password is passed via the standard PASSWORD account
+            // property instead; BOSH_URL_PATTERN is conference-specific.
+            if ("PASS".equals(key) || "BOSH_URL_PATTERN".equals(key))
+            {
+                continue;
+            }
+            properties.put(key, config.getString(name));
+        }
+
+        properties.put(ProtocolProviderFactory.PROTOCOL, ProtocolNames.JABBER);
+        properties.put(ProtocolProviderFactory.PASSWORD, password);
+        properties.put(JabberAccountID.ANONYMOUS_AUTH, "false");
+        properties.put(ProtocolProviderFactory.IS_ACCOUNT_DISABLED, "false");
+        properties.put(ROOM_NAME_ACCOUNT_PROP, brewery);
+
+        ProtocolProviderFactory xmppProviderFactory
+            = ProtocolProviderFactory.getProtocolProviderFactory(
+                osgiContext, ProtocolNames.JABBER);
+
+        AccountID account = xmppProviderFactory.createAccount(properties);
+        if (account == null)
+        {
+            logger.error("Failed to create brewery XMPP account: " + userId);
+            return;
+        }
+
+        logger.info("Creating brewery XMPP account: " + userId);
+        xmppProviderFactory.loadAccount(account);
+    }
+
+    private static boolean isNullOrEmpty(String value)
+    {
+        return value == null || value.trim().isEmpty();
     }
 
     /**
@@ -242,9 +327,17 @@ public class CallControlMucActivator
                 JigasiBundleActivator.osgiContext,
                 ProtocolNames.JABBER);
 
-        new RegisterThread(
-            pps, xmppProviderFactory.loadPassword(pps.getAccountID()))
-                .start();
+        String password = xmppProviderFactory.loadPassword(pps.getAccountID());
+        if (isNullOrEmpty(password))
+        {
+            // Dynamically created accounts are not persisted, so the
+            // credentials storage has no password for them; fall back to the
+            // configured account password.
+            password = getConfigurationService()
+                .getString("org.jitsi.jigasi.xmpp.acc.PASS");
+        }
+
+        new RegisterThread(pps, password).start();
     }
 
     /**
