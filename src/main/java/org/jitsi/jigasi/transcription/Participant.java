@@ -663,8 +663,13 @@ public class Participant
      */
     public boolean isRequestingTranscription()
     {
+        if (!(chatMember instanceof ChatRoomMemberJabberImpl))
+        {
+            return false;
+        }
+
         ChatRoomMemberJabberImpl memberJabber
-            = ((ChatRoomMemberJabberImpl) this.chatMember);
+            = (ChatRoomMemberJabberImpl) this.chatMember;
 
         TranscriptionRequestExtension ext
             = getTranscriptionRequestExtensionOrNull(
