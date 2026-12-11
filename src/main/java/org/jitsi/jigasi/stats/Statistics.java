@@ -80,6 +80,9 @@ public class Statistics
      */
     public static final String SHUTDOWN_IN_PROGRESS = "graceful_shutdown";
 
+    /** The status key indicating whether this Jigasi instance supports transcription. */
+    public static final String SUPPORTS_TRANSCRIPTION = "supports_transcription";
+
     /**
      * The name of the piece of statistic which specifies the date and time at
      * which the associated set of statistics was generated. Its runtime type is
@@ -255,6 +258,32 @@ public class Statistics
     }
 
     /**
+     * Builds the Colibri status advertised in the Jigasi brewery room.
+     *
+     * @param conferences active transcription/SIP sessions
+     * @param participants participants across active sessions
+     * @param shutdownInProgress whether graceful shutdown has started
+     * @param transcriptionEnabled whether this instance can transcribe
+     * @return the brewery status extension
+     */
+    public static ColibriStatsExtension createBreweryStatus(
+        int conferences,
+        int participants,
+        boolean shutdownInProgress,
+        boolean transcriptionEnabled)
+    {
+        ColibriStatsExtension stats = new ColibriStatsExtension();
+        stats.addStat(new ColibriStatsExtension.Stat(CONFERENCES, conferences));
+        stats.addStat(new ColibriStatsExtension.Stat(
+            NUMBEROFPARTICIPANTS, participants));
+        stats.addStat(new ColibriStatsExtension.Stat(
+            SHUTDOWN_IN_PROGRESS, shutdownInProgress));
+        stats.addStat(new ColibriStatsExtension.Stat(
+            SUPPORTS_TRANSCRIPTION, transcriptionEnabled));
+        return stats;
+    }
+
+    /**
      * Returns the current time stamp as a (formatted) <tt>String</tt>.
      * @return the current time stamp as a (formatted) <tt>String</tt>.
      */
@@ -379,16 +408,11 @@ public class Statistics
                     return;
                 }
 
-                ColibriStatsExtension stats = new ColibriStatsExtension();
-                stats.addStat(new ColibriStatsExtension.Stat(
-                    CONFERENCES,
-                    conferences));
-                stats.addStat(new ColibriStatsExtension.Stat(
-                    NUMBEROFPARTICIPANTS,
-                    participants));
-                stats.addStat(new ColibriStatsExtension.Stat(
-                    SHUTDOWN_IN_PROGRESS,
-                    shutdownInProgress));
+                ColibriStatsExtension stats = createBreweryStatus(
+                    conferences,
+                    participants,
+                    shutdownInProgress,
+                    JigasiBundleActivator.isTranscriptionEnabled());
 
                 pps.getOperationSet(OperationSetJitsiMeetTools.class)
                     .sendPresenceExtension(mucRoom, stats);
