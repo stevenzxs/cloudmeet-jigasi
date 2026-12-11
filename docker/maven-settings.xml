@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>reposilite-central</id>
+      <mirrorOf>central</mirrorOf>
+      <name>Reposilite Maven Central proxy</name>
+      <url>https://reposilite.stevenzxs.cn/releases/</url>
+    </mirror>
+    <mirror>
+      <id>jitsi-releases-ghproxy</id>
+      <mirrorOf>jitsi-maven-repository-releases</mirrorOf>
+      <name>Jitsi releases via ghproxy (timestamped snapshots unsupported by reposilite)</name>
+      <url>https://ghproxy.stevenzxs.cn/https://github.com/jitsi/jitsi-maven-repository/raw/master/releases/</url>
+    </mirror>
+    <mirror>
+      <id>jitsi-snapshots-ghproxy</id>
+      <mirrorOf>jitsi-maven-repository-snapshots</mirrorOf>
+      <name>Jitsi snapshots via ghproxy (timestamped snapshots unsupported by reposilite)</name>
+      <url>https://ghproxy.stevenzxs.cn/https://github.com/jitsi/jitsi-maven-repository/raw/master/snapshots/</url>
+    </mirror>
+  </mirrors>
+</settings>

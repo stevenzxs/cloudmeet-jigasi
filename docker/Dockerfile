@@ -16,7 +16,9 @@ FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn --batch-mode -DskipTests -Dassembly.skipAssembly=false install && \
+    mvn -s /workspace/docker/maven-settings.xml \
+        -Dmaven.wagon.http.retryHandler.count=3 \
+        --batch-mode -DskipTests -Dassembly.skipAssembly=false install && \
     mkdir -p /tmp/jigasi-package /opt/jigasi && \
     cd /tmp/jigasi-package && \
     jar -xf /workspace/target/jigasi-linux-x64-1.1-SNAPSHOT.zip && \
