@@ -77,18 +77,19 @@ public class JvbConferenceTest
     }
 
     @Test
-    public void testOnlyTranscriptionSessionProvidesStatusExtension()
+    public void testOnlyTranscriptionSessionProvidesInitialPresenceExtensions()
     {
-        TranscriptionStatusExtension onExt
-            = JvbConference.getTranscriptionStatusExtension(
-                TranscriptionGatewaySession.class,
-                TranscriptionStatusExtension.Status.ON);
-        assertNotNull(onExt);
-        assertEquals(TranscriptionStatusExtension.Status.ON, onExt.getStatus());
+        java.util.List<org.jivesoftware.smack.packet.ExtensionElement> transcriberExts
+            = JvbConference.getTranscriberInitialPresenceExtensions(
+                TranscriptionGatewaySession.class);
 
-        assertNull(JvbConference.getTranscriptionStatusExtension(
-            SipGatewaySession.class, TranscriptionStatusExtension.Status.ON));
-        assertNull(JvbConference.getTranscriptionStatusExtension(
-            SipGatewaySession.class, TranscriptionStatusExtension.Status.OFF));
+        assertEquals(2, transcriberExts.size());
+        assertTrue(transcriberExts.get(0) instanceof TranscriberFeaturesExtension);
+        assertTrue(transcriberExts.get(1) instanceof TranscriptionStatusExtension);
+        assertEquals(TranscriptionStatusExtension.Status.ON,
+            ((TranscriptionStatusExtension) transcriberExts.get(1)).getStatus());
+
+        assertTrue(JvbConference.getTranscriberInitialPresenceExtensions(
+            SipGatewaySession.class).isEmpty());
     }
 }

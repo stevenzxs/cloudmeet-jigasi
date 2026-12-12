@@ -193,6 +193,21 @@ public class JvbConference
         return extension;
     }
 
+    static java.util.List<org.jivesoftware.smack.packet.ExtensionElement>
+            getTranscriberInitialPresenceExtensions(
+                Class<?> gatewaySessionClass)
+    {
+        TranscriptionStatusExtension statusExtension
+            = getTranscriptionStatusExtension(
+                gatewaySessionClass, TranscriptionStatusExtension.Status.ON);
+        if (statusExtension == null)
+        {
+            return java.util.Collections.emptyList();
+        }
+        return java.util.Arrays.asList(
+            new TranscriberFeaturesExtension(), statusExtension);
+    }
+
     /**
      * {@link SipGatewaySession} that uses this <tt>JvbConference</tt> instance.
      */
@@ -724,8 +739,13 @@ public class JvbConference
                         gatewaySession.getClass());
                 if (transcriberExtension != null)
                 {
-                    ((ChatRoomJabberImpl)mucRoom)
-                        .addPresencePacketExtensions(transcriberExtension);
+                    for (org.jivesoftware.smack.packet.ExtensionElement ext
+                            : getTranscriberInitialPresenceExtensions(
+                                gatewaySession.getClass()))
+                    {
+                        ((ChatRoomJabberImpl)mucRoom)
+                            .addPresencePacketExtensions(ext);
+                    }
                 }
             }
             else
@@ -843,6 +863,7 @@ public class JvbConference
             gatewaySession.getClass(), status);
         if (extension != null)
         {
+            logger.info("Publishing transcription status " + status);
             sendPresenceExtension(extension);
         }
     }
