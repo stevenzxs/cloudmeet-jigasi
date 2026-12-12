@@ -8,6 +8,8 @@
  */
 package org.jitsi.jigasi;
 
+import org.jitsi.jigasi.xmpp.TranscriberFeaturesExtension;
+import org.jivesoftware.smack.packet.Presence;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -24,6 +26,52 @@ public class JvbConferenceTest
     public void testSipSessionDoesNotAdvertiseTranscriberFeature()
     {
         assertFalse(JvbConference.shouldAdvertiseTranscriberFeature(
+            SipGatewaySession.class));
+    }
+
+    @Test
+    public void testTranscriptionSessionProvidesTranscriberPresenceExtension()
+    {
+        TranscriberFeaturesExtension ext
+            = JvbConference.getTranscriberPresenceExtension(
+                TranscriptionGatewaySession.class);
+
+        assertNotNull(ext);
+
+        Presence presence = new Presence(Presence.Type.available);
+        presence.addExtension(ext);
+        String xml = presence.toXML().toString();
+        org.w3c.dom.Document doc = parseXml(xml);
+        org.w3c.dom.NodeList features = doc.getElementsByTagNameNS(
+            "jabber:client", "features");
+        assertEquals(1, features.getLength());
+        org.w3c.dom.Element feature = (org.w3c.dom.Element)
+            doc.getElementsByTagNameNS("jabber:client", "feature").item(0);
+        assertNotNull(feature);
+        assertEquals(JvbConference.TRANSCRIBER_FEATURE_NAME,
+            feature.getAttribute("var"));
+    }
+
+    private static org.w3c.dom.Document parseXml(String xml)
+    {
+        try
+        {
+            javax.xml.parsers.DocumentBuilderFactory factory
+                = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            return factory.newDocumentBuilder().parse(
+                new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError("Invalid XML: " + xml, e);
+        }
+    }
+
+    @Test
+    public void testSipSessionProvidesNoTranscriberPresenceExtension()
+    {
+        assertNull(JvbConference.getTranscriberPresenceExtension(
             SipGatewaySession.class));
     }
 }

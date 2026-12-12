@@ -26,6 +26,7 @@ import net.java.sip.communicator.util.Logger;
 import net.java.sip.communicator.util.*;
 import org.jitsi.jigasi.stats.*;
 import org.jitsi.jigasi.util.*;
+import org.jitsi.jigasi.xmpp.*;
 import org.jitsi.xmpp.extensions.jibri.*;
 import org.jitsi.xmpp.extensions.jitsimeet.*;
 import org.jitsi.service.configuration.*;
@@ -169,6 +170,14 @@ public class JvbConference
     {
         return TranscriptionGatewaySession.class.isAssignableFrom(
             gatewaySessionClass);
+    }
+
+    static TranscriberFeaturesExtension getTranscriberPresenceExtension(
+            Class<?> gatewaySessionClass)
+    {
+        return shouldAdvertiseTranscriberFeature(gatewaySessionClass)
+            ? new TranscriberFeaturesExtension()
+            : null;
     }
 
     /**
@@ -695,6 +704,15 @@ public class JvbConference
 
                     ((ChatRoomJabberImpl)mucRoom)
                         .addPresencePacketExtensions(rpe);
+                }
+
+                TranscriberFeaturesExtension transcriberExtension
+                    = getTranscriberPresenceExtension(
+                        gatewaySession.getClass());
+                if (transcriberExtension != null)
+                {
+                    ((ChatRoomJabberImpl)mucRoom)
+                        .addPresencePacketExtensions(transcriberExtension);
                 }
             }
             else
