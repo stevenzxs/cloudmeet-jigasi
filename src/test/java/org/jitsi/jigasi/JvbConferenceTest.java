@@ -9,6 +9,7 @@
 package org.jitsi.jigasi;
 
 import org.jitsi.jigasi.xmpp.TranscriberFeaturesExtension;
+import org.jitsi.xmpp.extensions.jitsimeet.TranscriptionStatusExtension;
 import org.jivesoftware.smack.packet.Presence;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -73,5 +74,21 @@ public class JvbConferenceTest
     {
         assertNull(JvbConference.getTranscriberPresenceExtension(
             SipGatewaySession.class));
+    }
+
+    @Test
+    public void testOnlyTranscriptionSessionProvidesStatusExtension()
+    {
+        TranscriptionStatusExtension onExt
+            = JvbConference.getTranscriptionStatusExtension(
+                TranscriptionGatewaySession.class,
+                TranscriptionStatusExtension.Status.ON);
+        assertNotNull(onExt);
+        assertEquals(TranscriptionStatusExtension.Status.ON, onExt.getStatus());
+
+        assertNull(JvbConference.getTranscriptionStatusExtension(
+            SipGatewaySession.class, TranscriptionStatusExtension.Status.ON));
+        assertNull(JvbConference.getTranscriptionStatusExtension(
+            SipGatewaySession.class, TranscriptionStatusExtension.Status.OFF));
     }
 }

@@ -180,6 +180,19 @@ public class JvbConference
             : null;
     }
 
+    static TranscriptionStatusExtension getTranscriptionStatusExtension(
+            Class<?> gatewaySessionClass,
+            TranscriptionStatusExtension.Status status)
+    {
+        if (!shouldAdvertiseTranscriberFeature(gatewaySessionClass))
+        {
+            return null;
+        }
+        TranscriptionStatusExtension extension = new TranscriptionStatusExtension();
+        extension.setStatus(status);
+        return extension;
+    }
+
     /**
      * {@link SipGatewaySession} that uses this <tt>JvbConference</tt> instance.
      */
@@ -819,6 +832,19 @@ public class JvbConference
         {
             logger.error(error, error);
         }
+
+        sendTranscriptionStatus(TranscriptionStatusExtension.Status.ON);
+    }
+
+    private void sendTranscriptionStatus(
+            TranscriptionStatusExtension.Status status)
+    {
+        TranscriptionStatusExtension extension = getTranscriptionStatusExtension(
+            gatewaySession.getClass(), status);
+        if (extension != null)
+        {
+            sendPresenceExtension(extension);
+        }
     }
 
     private void leaveConferenceRoom()
@@ -828,6 +854,8 @@ public class JvbConference
             logger.warn("MUC room is null");
             return;
         }
+
+        sendTranscriptionStatus(TranscriptionStatusExtension.Status.OFF);
 
         OperationSetIncomingDTMF opSet
             = this.xmppProvider.getOperationSet(OperationSetIncomingDTMF.class);
