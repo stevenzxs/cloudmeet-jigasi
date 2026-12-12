@@ -339,11 +339,24 @@ public class Participant
             AvatarIdPacketExtension.NAME_SPACE);
     }
 
-    private TranscriptionRequestExtension
+    private static TranscriptionRequestExtension
                 getTranscriptionRequestExtensionOrNull(Presence p)
     {
+        if (p == null)
+        {
+            return null;
+        }
+
         return p.getExtension(TranscriptionRequestExtension.ELEMENT_NAME,
                               TranscriptionRequestExtension.NAMESPACE);
+    }
+
+    static boolean isRequestingTranscription(Presence presence)
+    {
+        TranscriptionRequestExtension ext
+            = getTranscriptionRequestExtensionOrNull(presence);
+
+        return ext != null && Boolean.valueOf(ext.getText());
     }
 
     /**
@@ -671,10 +684,6 @@ public class Participant
         ChatRoomMemberJabberImpl memberJabber
             = (ChatRoomMemberJabberImpl) this.chatMember;
 
-        TranscriptionRequestExtension ext
-            = getTranscriptionRequestExtensionOrNull(
-                memberJabber.getLastPresence());
-
-        return ext != null && Boolean.valueOf(ext.getText());
+        return isRequestingTranscription(memberJabber.getLastPresence());
     }
 }
