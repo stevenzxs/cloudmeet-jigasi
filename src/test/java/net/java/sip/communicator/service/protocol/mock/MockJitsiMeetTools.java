@@ -44,6 +44,7 @@ public class MockJitsiMeetTools
     private final List<JitsiMeetRequestListener> requestHandlers
         = new CopyOnWriteArrayList<JitsiMeetRequestListener>();
 
+
     public MockJitsiMeetTools(MockProtocolProvider protocolProvider)
     {
         this.protocolProvider = protocolProvider;
@@ -64,7 +65,6 @@ public class MockJitsiMeetTools
     @Override
     public void removeSupportedFeature(String featureName)
     {
-
     }
 
     @Override

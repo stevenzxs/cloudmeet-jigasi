@@ -72,6 +72,12 @@ public class JvbConference
         = "http://jitsi.org/protocol/jigasi";
 
     /**
+     * The name of the XMPP feature which identifies a transcription session.
+     */
+    public static final String TRANSCRIBER_FEATURE_NAME
+        = "http://jitsi.org/protocol/transcriber";
+
+    /**
      * The name of XMPP feature for Jingle/DTMF feature (XEP-0181).
      */
     public static final String DTMF_FEATURE_NAME
@@ -156,6 +162,13 @@ public class JvbConference
 
             logger.info("ICE feature will not be advertised");
         }
+    }
+
+    static boolean shouldAdvertiseTranscriberFeature(
+            Class<?> gatewaySessionClass)
+    {
+        return TranscriptionGatewaySession.class.isAssignableFrom(
+            gatewaySessionClass);
     }
 
     /**
@@ -629,6 +642,12 @@ public class JvbConference
         // Advertise gateway feature before joining
         addSupportedFeatures(
                 xmppProvider.getOperationSet(OperationSetJitsiMeetTools.class));
+
+        if (shouldAdvertiseTranscriberFeature(gatewaySession.getClass()))
+        {
+            xmppProvider.getOperationSet(OperationSetJitsiMeetTools.class)
+                .addSupportedFeature(TRANSCRIBER_FEATURE_NAME);
+        }
 
         OperationSetMultiUserChat muc
             = xmppProvider.getOperationSet(OperationSetMultiUserChat.class);

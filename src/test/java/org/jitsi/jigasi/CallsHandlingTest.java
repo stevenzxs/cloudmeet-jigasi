@@ -153,6 +153,9 @@ public class CallsHandlingTest
         SipGatewaySession session
             = osgi.getSipGateway().getActiveSessions().get(0);
 
+        assertFalse(JvbConference.shouldAdvertiseTranscriberFeature(
+            session.getClass()));
+
         Call jvbCall = session.getJvbCall();
         ChatRoom jvbConfRoom = session.getJvbChatRoom();
 
