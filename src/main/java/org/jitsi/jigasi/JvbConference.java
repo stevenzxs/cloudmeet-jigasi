@@ -619,6 +619,15 @@ public class JvbConference
 
         this.xmppProvider = xmppProvider;
 
+        if (shouldAdvertiseTranscriberFeature(gatewaySession.getClass())
+                && xmppProvider
+                    instanceof net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl)
+        {
+            ((net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl)
+                xmppProvider).getConnection().addStanzaInterceptor(
+                    DtlsSetupInterceptor.LISTENER, DtlsSetupInterceptor.FILTER);
+        }
+
         xmppProvider.addRegistrationStateChangeListener(this);
 
         this.telephony
