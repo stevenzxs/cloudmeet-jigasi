@@ -242,13 +242,15 @@ public class TlsClientImpl
             {
                 CertificateInfo certificateInfo
                     = getDtlsControl().getCertificateInfo();
+                boolean isEc = certificateInfo.getKeyPair().getPrivate()
+                    instanceof org.bouncycastle.crypto.params.ECPrivateKeyParameters;
                 clientCredentials = new DefaultTlsSignerCredentials(
                     context,
                     certificateInfo.getCertificate(),
                     certificateInfo.getKeyPair().getPrivate(),
                     new SignatureAndHashAlgorithm(
                         HashAlgorithm.sha256,
-                        SignatureAlgorithm.rsa));
+                        isEc ? SignatureAlgorithm.ecdsa : SignatureAlgorithm.rsa));
             }
             return clientCredentials;
         }

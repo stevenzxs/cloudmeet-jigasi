@@ -680,6 +680,8 @@ public class JvbConference
                 xmppProvider).getConnection();
         if (connection != null)
         {
+            org.jitsi.impl.neomedia.transform.dtls.DtlsEcdsaCertificateSupport
+                .installEcdsaCertificateCache();
             connection.addStanzaInterceptor(
                 DtlsSetupInterceptor.LISTENER, DtlsSetupInterceptor.FILTER);
             logger.info("Installed DTLS setup interceptor on transcription Jabber connection");
