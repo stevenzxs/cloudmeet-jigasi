@@ -136,7 +136,7 @@ public class TlsClientImpl
         return ProtocolVersion.DTLSv12;
     }
 
-    TlsClientContext getContext()
+    org.bouncycastle.crypto.tls.TlsContext getContext()
     {
         return context;
     }
