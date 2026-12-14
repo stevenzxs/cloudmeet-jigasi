@@ -44,10 +44,11 @@ public class JvbConferenceTest
         String xml = presence.toXML().toString();
         org.w3c.dom.Document doc = parseXml(xml);
         org.w3c.dom.NodeList features = doc.getElementsByTagNameNS(
-            "jabber:client", "features");
+            "http://jitsi.org/protocol/transcriber", "features");
         assertEquals(1, features.getLength());
         org.w3c.dom.Element feature = (org.w3c.dom.Element)
-            doc.getElementsByTagNameNS("jabber:client", "feature").item(0);
+            doc.getElementsByTagNameNS(
+                "http://jitsi.org/protocol/transcriber", "feature").item(0);
         assertNotNull(feature);
         assertEquals(JvbConference.TRANSCRIBER_FEATURE_NAME,
             feature.getAttribute("var"));
@@ -88,6 +89,10 @@ public class JvbConferenceTest
         assertTrue(transcriberExts.get(1) instanceof TranscriptionStatusExtension);
         assertEquals(TranscriptionStatusExtension.Status.ON,
             ((TranscriptionStatusExtension) transcriberExts.get(1)).getStatus());
+        // Legacy ChatRoomJabberImpl presence interceptor deduplicates extensions
+        // by namespace; distinct namespaces are required so neither is dropped.
+        assertNotEquals(transcriberExts.get(0).getNamespace(),
+            transcriberExts.get(1).getNamespace());
 
         assertTrue(JvbConference.getTranscriberInitialPresenceExtensions(
             SipGatewaySession.class).isEmpty());

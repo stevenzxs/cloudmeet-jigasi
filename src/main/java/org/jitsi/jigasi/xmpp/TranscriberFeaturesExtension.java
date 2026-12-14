@@ -23,7 +23,13 @@ import org.jitsi.xmpp.extensions.AbstractPacketExtension;
 public class TranscriberFeaturesExtension
     extends AbstractPacketExtension
 {
-    private static final String NAMESPACE = "jabber:client";
+    /**
+     * Distinct from TranscriptionStatusExtension's "jabber:client" namespace:
+     * the legacy ChatRoomJabberImpl presence interceptor deduplicates presence
+     * extensions by namespace and would otherwise drop one of the two.
+     */
+    private static final String NAMESPACE
+        = "http://jitsi.org/protocol/transcriber";
 
     /**
      * Constructs the nested transcriber features extension.
