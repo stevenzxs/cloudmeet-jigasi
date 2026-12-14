@@ -156,6 +156,15 @@ public class JigasiBundleActivator
     {
         osgiContext = bundleContext;
 
+        if (System.getProperty(
+                org.jitsi.impl.neomedia.transform.dtls.DtlsControlImpl.PROP_SIGNATURE_ALGORITHM)
+                == null)
+        {
+            System.setProperty(
+                org.jitsi.impl.neomedia.transform.dtls.DtlsControlImpl.PROP_SIGNATURE_ALGORITHM,
+                "SHA256withRSA");
+        }
+
         bundleContext.registerService(UIService.class, uiServiceStub, null);
 
         if(isSipEnabled())
