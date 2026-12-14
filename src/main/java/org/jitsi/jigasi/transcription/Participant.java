@@ -27,6 +27,7 @@ import org.jivesoftware.smack.packet.*;
 import javax.media.format.*;
 import java.nio.*;
 import java.util.*;
+import java.util.concurrent.atomic.*;
 
 /**
  * This class describes a participant in a conference whose
@@ -129,6 +130,12 @@ public class Participant
      * Whether the current session is still transcribing
      */
     private boolean isCompleted = false;
+
+    /**
+     * Tracks whether the current send failure streak has already been logged
+     * so asynchronous executor failures are not silently swallowed or spammed.
+     */
+    private final AtomicBoolean sendFailureLogged = new AtomicBoolean();
 
     /**
      * The string which is used to identify this participant
@@ -602,30 +609,40 @@ public class Participant
     {
         transcriber.executorService.submit(() ->
         {
-            TranscriptionRequest request
-                = new TranscriptionRequest(audio,
-                                           audioFormat,
-                                           sourceLanguageLocale);
+            try
+            {
+                TranscriptionRequest request
+                    = new TranscriptionRequest(audio,
+                                               audioFormat,
+                                               sourceLanguageLocale);
 
-            if (session != null && !session.ended())
-            {
-                session.sendRequest(request);
+                if (session != null && !session.ended())
+                {
+                    session.sendRequest(request);
+                }
+                else if (transcriber.getTranscriptionService()
+                    .supportsFragmentTranscription())
+                {
+                    // fallback if TranscriptionService does not support streams
+                    // or session got ended prematurely
+                    transcriber.getTranscriptionService().sendSingleRequest(
+                            request,
+                            this::notify);
+                }
+                else
+                {
+                    throw new IllegalStateException(
+                        "Streaming transcription session is not active");
+                }
+                sendFailureLogged.set(false);
             }
-            else
-            // fallback if TranscriptionService does not support streams
-            // or session got ended prematurely
+            catch (Throwable t)
             {
-                // FIXME: 22/07/17 This just assumes given BUFFER_LENGTH
-                // is long enough to get decent audio length. Also does
-                // not take into account that participant's audio will
-                // be cut of mid-sentence. For better results, try to
-                // buffer until audio volume is silent for a "decent
-                // amount of time". Only relevant if Streaming
-                // recognition is not supported by the
-                // TranscriptionService
-                transcriber.getTranscriptionService().sendSingleRequest(
-                        request,
-                        this::notify);
+                if (sendFailureLogged.compareAndSet(false, true))
+                {
+                    logger.error("Failed to transcribe audio for participant "
+                        + identifier, t);
+                }
             }
         });
     }

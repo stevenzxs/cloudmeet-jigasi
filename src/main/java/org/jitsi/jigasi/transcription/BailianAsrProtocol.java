@@ -71,13 +71,20 @@ final class BailianAsrProtocol
             }
 
             JSONObject payload = event.getJSONObject("payload");
-            if (payload.optBoolean("heartbeat", false)
-                || !payload.optBoolean("sentence_end", false))
+            JSONObject output = payload.optJSONObject("output");
+            if (output == null)
+            {
+                return null;
+            }
+            JSONObject sentence = output.optJSONObject("sentence");
+            if (sentence == null
+                || sentence.optBoolean("heartbeat", false)
+                || !sentence.optBoolean("sentence_end", false))
             {
                 return null;
             }
 
-            String text = payload.optString("text", "").trim();
+            String text = sentence.optString("text", "").trim();
             return text.isEmpty() ? null : text;
         }
         catch (JSONException e)

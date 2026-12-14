@@ -264,6 +264,10 @@ public class TranscriptionGatewaySession
         super.notifyChatRoomMemberJoined(chatMember);
 
         String identifier = getParticipantIdentifier(chatMember);
+        if (identifier == null)
+        {
+            return;
+        }
 
         this.transcriber.updateParticipant(identifier, chatMember);
         this.transcriber.participantJoined(identifier);
@@ -342,6 +346,11 @@ public class TranscriptionGatewaySession
         super.notifyConferenceMemberJoined(conferenceMember);
 
         String identifier = getParticipantIdentifier(conferenceMember);
+        if (identifier == null)
+        {
+            logger.warn("Cannot identify ConferenceMember " + conferenceMember);
+            return;
+        }
         this.transcriber.updateParticipant(identifier, conferenceMember);
     }
 
@@ -445,6 +454,11 @@ public class TranscriptionGatewaySession
                 }
 
                 String identifier = getParticipantIdentifier(confMember);
+                if (identifier == null)
+                {
+                    logger.warn("Cannot identify ConferenceMember " + confMember);
+                    continue;
+                }
 
                 this.transcriber.updateParticipant(identifier, confMember);
             }
@@ -529,13 +543,28 @@ public class TranscriptionGatewaySession
      * @return the ID of the conference member or null if address cannot be
      * parsed
      */
-    private String getConferenceMemberResourceID(ConferenceMember member)
+    static String getConferenceMemberResourceID(ConferenceMember member)
     {
+        if (member == null || member.getAddress() == null)
+        {
+            return null;
+        }
+
+        String address = member.getAddress();
+
+        // Modern Jicofo advertises <ssrc-info owner="endpointId"> with a bare
+        // endpoint ID rather than a full MUC JID. That endpoint ID matches
+        // ChatRoomMember.getName() directly.
+        if (address.indexOf('@') < 0 && address.indexOf('/') < 0)
+        {
+            return address.isEmpty() ? null : address;
+        }
+
         // assume address is in the form
         // <room_name>@conference.<jitsi_meet_domain>/<some_unique_id>
         try
         {
-            Jid jid = JidCreate.from(member.getAddress());
+            Jid jid = JidCreate.from(address);
 
             if(jid.hasResource())
             {
@@ -544,7 +573,7 @@ public class TranscriptionGatewaySession
         }
         catch (XmppStringprepException e)
         {
-            e.printStackTrace();
+            logger.warn("Failed to parse ConferenceMember address", e);
         }
 
         return null;

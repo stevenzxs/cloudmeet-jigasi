@@ -279,7 +279,9 @@ public class BailianStreamingTranscriptionService
                 }
                 else if ("task-failed".equals(eventType))
                 {
-                    fail("task-failed");
+                    fail("task-failed:"
+                        + event.getJSONObject("header")
+                            .optString("error_code", "unknown"));
                 }
 
                 String text = BailianAsrProtocol.finalText(message);
