@@ -619,15 +619,6 @@ public class JvbConference
 
         this.xmppProvider = xmppProvider;
 
-        if (shouldAdvertiseTranscriberFeature(gatewaySession.getClass())
-                && xmppProvider
-                    instanceof net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl)
-        {
-            ((net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl)
-                xmppProvider).getConnection().addStanzaInterceptor(
-                    DtlsSetupInterceptor.LISTENER, DtlsSetupInterceptor.FILTER);
-        }
-
         xmppProvider.addRegistrationStateChangeListener(this);
 
         this.telephony
@@ -653,6 +644,7 @@ public class JvbConference
             && mucRoom == null
             && evt.getNewState() == RegistrationState.REGISTERED)
         {
+            installDtlsSetupInterceptor();
             // Join the MUC
             joinConferenceRoom();
         }
@@ -672,6 +664,25 @@ public class JvbConference
             logger.info(
                 "XMPP (" + callContext.getCallResource()
                          + "): " + evt.toString());
+        }
+    }
+
+    private void installDtlsSetupInterceptor()
+    {
+        if (!shouldAdvertiseTranscriberFeature(gatewaySession.getClass())
+                || !(xmppProvider
+                    instanceof net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl))
+        {
+            return;
+        }
+        org.jivesoftware.smack.XMPPConnection connection
+            = ((net.java.sip.communicator.impl.protocol.jabber.ProtocolProviderServiceJabberImpl)
+                xmppProvider).getConnection();
+        if (connection != null)
+        {
+            connection.addStanzaInterceptor(
+                DtlsSetupInterceptor.LISTENER, DtlsSetupInterceptor.FILTER);
+            logger.info("Installed DTLS setup interceptor on transcription Jabber connection");
         }
     }
 
