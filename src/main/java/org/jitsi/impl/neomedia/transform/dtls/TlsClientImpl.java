@@ -23,6 +23,7 @@ import org.bouncycastle.crypto.tls.SignatureAndHashAlgorithm;
 import org.bouncycastle.crypto.tls.TlsAuthentication;
 import org.bouncycastle.crypto.tls.TlsClientContext;
 import org.bouncycastle.crypto.tls.TlsCredentials;
+import org.bouncycastle.crypto.tls.TlsECCUtils;
 import org.bouncycastle.crypto.tls.TlsFatalAlert;
 import org.bouncycastle.crypto.tls.TlsSRTPUtils;
 import org.bouncycastle.crypto.tls.TlsUtils;
@@ -108,13 +109,20 @@ public class TlsClientImpl
             TlsUtils.addSignatureAlgorithmsExtension(extensions, sigAlgs);
         }
 
+        if (extensions == null)
+        {
+            extensions = new Hashtable();
+        }
+
+        // BC 1.54 advertises [uncompressed, prime-compressed, char2-compressed]
+        // even for prime curves only; modern BouncyCastle rejects char2 point
+        // formats without binary curves with illegal_parameter(47).
+        TlsECCUtils.addSupportedPointFormatsExtension(
+            extensions, new short[] { 0 });
+
         if (!isSrtpDisabled()
                 && TlsSRTPUtils.getUseSRTPExtension(extensions) == null)
         {
-            if (extensions == null)
-            {
-                extensions = new Hashtable();
-            }
             TlsSRTPUtils.addUseSRTPExtension(
                 extensions,
                 new UseSRTPData(DtlsControlImpl.SRTP_PROTECTION_PROFILES, mki));
