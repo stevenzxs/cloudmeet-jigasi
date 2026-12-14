@@ -29,16 +29,14 @@ public class TranscriberFeaturesExtensionTest
             = new TranscriberFeaturesExtension();
 
         assertEquals("features", extension.getElementName());
-        assertEquals("http://jitsi.org/protocol/transcriber",
-            extension.getNamespace());
+        assertEquals("jabber:client", extension.getNamespace());
 
         List<? extends ExtensionElement> children
             = extension.getChildExtensions();
         assertNotNull(children);
         assertEquals(1, children.size());
         assertEquals("feature", children.get(0).getElementName());
-        assertEquals("http://jitsi.org/protocol/transcriber",
-            children.get(0).getNamespace());
+        assertEquals("jabber:client", children.get(0).getNamespace());
         assertEquals(JvbConference.TRANSCRIBER_FEATURE_NAME,
             ((org.jitsi.xmpp.extensions.AbstractPacketExtension)
                 children.get(0)).getAttributeAsString("var"));
@@ -50,13 +48,12 @@ public class TranscriberFeaturesExtensionTest
 
         Element root = doc.getDocumentElement();
         assertEquals("features", root.getTagName());
-        assertEquals("http://jitsi.org/protocol/transcriber",
-            root.getNamespaceURI());
+        assertEquals("jabber:client", root.getNamespaceURI());
         assertEquals(1, root.getElementsByTagNameNS(
-            "http://jitsi.org/protocol/transcriber", "feature").getLength());
+            "jabber:client", "feature").getLength());
 
         Element child = (Element) root.getElementsByTagNameNS(
-            "http://jitsi.org/protocol/transcriber", "feature").item(0);
+            "jabber:client", "feature").item(0);
         assertEquals("feature", child.getTagName());
         assertEquals(JvbConference.TRANSCRIBER_FEATURE_NAME,
             child.getAttribute("var"));

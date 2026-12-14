@@ -8,7 +8,6 @@
  */
 package org.jitsi.jigasi.xmpp;
 
-import org.jitsi.xmpp.extensions.jitsimeet.TranscriptionStatusExtension;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -16,22 +15,23 @@ import static org.junit.Assert.*;
 public class TranscriptionStatusExtensionTest
 {
     @Test
-    public void serializesUppercaseOnStatusInClientNamespace()
+    public void serializesUppercaseOnStatusOutsideClientNamespace()
     {
         TranscriptionStatusExtension ext = new TranscriptionStatusExtension();
         ext.setStatus(TranscriptionStatusExtension.Status.ON);
 
         assertEquals("transcription-status", ext.getElementName());
-        assertEquals("jabber:client", ext.getNamespace());
+        assertEquals("http://jitsi.org/protocol/transcriber", ext.getNamespace());
         assertEquals("ON", ext.getAttributeAsString("status"));
         assertEquals(TranscriptionStatusExtension.Status.ON, ext.getStatus());
         assertEquals(
-            "<transcription-status xmlns='jabber:client' status='ON'/>",
+            "<transcription-status xmlns='http://jitsi.org/protocol/transcriber'"
+                + " status='ON'/>",
             ext.toXML());
     }
 
     @Test
-    public void serializesUppercaseOffStatusInClientNamespace()
+    public void serializesUppercaseOffStatusOutsideClientNamespace()
     {
         TranscriptionStatusExtension ext = new TranscriptionStatusExtension();
         ext.setStatus(TranscriptionStatusExtension.Status.OFF);
@@ -39,7 +39,8 @@ public class TranscriptionStatusExtensionTest
         assertEquals("OFF", ext.getAttributeAsString("status"));
         assertEquals(TranscriptionStatusExtension.Status.OFF, ext.getStatus());
         assertEquals(
-            "<transcription-status xmlns='jabber:client' status='OFF'/>",
+            "<transcription-status xmlns='http://jitsi.org/protocol/transcriber'"
+                + " status='OFF'/>",
             ext.toXML());
     }
 }

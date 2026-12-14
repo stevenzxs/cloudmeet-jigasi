@@ -9,7 +9,7 @@
 package org.jitsi.jigasi;
 
 import org.jitsi.jigasi.xmpp.TranscriberFeaturesExtension;
-import org.jitsi.xmpp.extensions.jitsimeet.TranscriptionStatusExtension;
+import org.jitsi.jigasi.xmpp.TranscriptionStatusExtension;
 import org.jivesoftware.smack.packet.Presence;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -44,11 +44,10 @@ public class JvbConferenceTest
         String xml = presence.toXML().toString();
         org.w3c.dom.Document doc = parseXml(xml);
         org.w3c.dom.NodeList features = doc.getElementsByTagNameNS(
-            "http://jitsi.org/protocol/transcriber", "features");
+            "jabber:client", "features");
         assertEquals(1, features.getLength());
         org.w3c.dom.Element feature = (org.w3c.dom.Element)
-            doc.getElementsByTagNameNS(
-                "http://jitsi.org/protocol/transcriber", "feature").item(0);
+            doc.getElementsByTagNameNS("jabber:client", "feature").item(0);
         assertNotNull(feature);
         assertEquals(JvbConference.TRANSCRIBER_FEATURE_NAME,
             feature.getAttribute("var"));

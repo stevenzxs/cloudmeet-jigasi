@@ -24,12 +24,11 @@ public class TranscriberFeaturesExtension
     extends AbstractPacketExtension
 {
     /**
-     * Distinct from TranscriptionStatusExtension's "jabber:client" namespace:
-     * the legacy ChatRoomJabberImpl presence interceptor deduplicates presence
-     * extensions by namespace and would otherwise drop one of the two.
+     * Jicofo parses the features element in the jabber:client namespace;
+     * TranscriptionStatusExtension uses a separate namespace so the legacy
+     * namespace-deduplicating presence interceptor keeps both extensions.
      */
-    private static final String NAMESPACE
-        = "http://jitsi.org/protocol/transcriber";
+    private static final String NAMESPACE = "jabber:client";
 
     /**
      * Constructs the nested transcriber features extension.
