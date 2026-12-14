@@ -37,6 +37,10 @@ public class ParticipantTest
                 {
                     return args[1];
                 }
+                if ("getPropertyNamesByPrefix".equals(method.getName()))
+                {
+                    return java.util.Collections.emptyList();
+                }
                 return null;
             });
         JigasiBundleActivator.osgiContext = (BundleContext) Proxy.newProxyInstance(
@@ -45,6 +49,10 @@ public class ParticipantTest
             (proxy, method, args) -> {
                 if ("getServiceReference".equals(method.getName()))
                 {
+                    if (args[0] != org.jitsi.service.configuration.ConfigurationService.class)
+                    {
+                        return null;
+                    }
                     return Proxy.newProxyInstance(
                         getClass().getClassLoader(),
                         new Class<?>[]{ ServiceReference.class },
@@ -117,6 +125,24 @@ public class ParticipantTest
         transcriber.executorService.shutdownNow();
     }
 
+    @Test
+    public void transcriberStopEndsActiveParticipantStreamingSessions()
+        throws Exception
+    {
+        AtomicInteger endedSessions = new AtomicInteger();
+        Transcriber transcriber = new Transcriber(
+            fakeService(new AtomicInteger(), new AtomicInteger(), endedSessions));
+        org.jitsi.jigasi.transcription.action.ActionServicesHandler
+            .init(JigasiBundleActivator.osgiContext);
+        transcriber.start();
+        transcriber.maybeAddParticipant("7fc6a145");
+        transcriber.participantJoined("7fc6a145");
+
+        assertEquals(0, endedSessions.get());
+        transcriber.stop();
+        assertEquals(1, endedSessions.get());
+    }
+
     private static void feedHalfSecondOfAudio(Participant participant)
     {
         AudioFormat format = new AudioFormat(
@@ -144,6 +170,13 @@ public class ParticipantTest
 
     private static TranscriptionService fakeService(
         AtomicInteger streamChunks, AtomicInteger singleRequests)
+    {
+        return fakeService(streamChunks, singleRequests, new AtomicInteger());
+    }
+
+    private static TranscriptionService fakeService(
+        AtomicInteger streamChunks, AtomicInteger singleRequests,
+        AtomicInteger endedSessions)
     {
         return new TranscriptionService()
         {
@@ -185,7 +218,11 @@ public class ParticipantTest
                     @Override
                     public void end()
                     {
-                        ended = true;
+                        if (!ended)
+                        {
+                            ended = true;
+                            endedSessions.incrementAndGet();
+                        }
                     }
 
                     @Override

@@ -425,6 +425,16 @@ public class Transcriber
             this.state = State.FINISHING_UP;
             this.executorService.shutdown();
 
+            // Gracefully finish streaming sessions (e.g. send Bailian
+            // finish-task) for participants still present when stopping.
+            synchronized (this.participants)
+            {
+                for (Participant participant : this.participants.values())
+                {
+                    participant.left();
+                }
+            }
+
             TranscriptEvent event = this.transcript.ended();
             fireTranscribeEvent(event);
             ActionServicesHandler.getInstance()
