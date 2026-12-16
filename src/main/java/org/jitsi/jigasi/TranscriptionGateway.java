@@ -45,6 +45,8 @@ public class TranscriptionGateway
         = "org.jitsi.jigasi.transcription.customService";
     private static final String BAILIAN_TRANSCRIPTION_ENABLED_PROP
         = BailianStreamingTranscriptionService.P_ENABLED;
+    public static final String SERVICE_PLAN_PROP
+        = "org.jitsi.jigasi.transcription.servicePlan";
 
     /**
      * Class which manages the desired {@link TranscriptPublisher} and
@@ -86,24 +88,25 @@ public class TranscriptionGateway
     @Override
     public TranscriptionGatewaySession createOutgoingCall(CallContext ctx)
     {
-        String customTranscriptionServiceClass
-            = JigasiBundleActivator.getConfigurationService()
-                .getString(
-                    CUSTOM_TRANSCRIPTION_SERVICE_PROP,
-                    null);
-        boolean bailianEnabled
-            = JigasiBundleActivator.getConfigurationService()
-                .getBoolean(BAILIAN_TRANSCRIPTION_ENABLED_PROP, true);
-        if (bailianEnabled)
+        String configuredPlan = JigasiBundleActivator.getConfigurationService().getString(SERVICE_PLAN_PROP, null);
+        if (configuredPlan == null || configuredPlan.trim().isEmpty())
+            configuredPlan = System.getenv("CLOUDMEET_MINUTES_SERVICE_PLAN");
+        String servicePlan = resolveServicePlan(configuredPlan);
+        if ("BAILIAN".equals(servicePlan))
         {
-            org.jitsi.jigasi.transcription.AsrConfigClient.Config config
-                = org.jitsi.jigasi.transcription.AsrConfigClient.fetchConfigured();
+            org.jitsi.jigasi.transcription.AsrConfigClient.Config config = org.jitsi.jigasi.transcription.AsrConfigClient.fetchConfigured();
             if (!config.enabled)
             {
                 throw new IllegalStateException("Bailian ASR is disabled by API configuration");
             }
             return createBailianSession(ctx, config);
         }
+        if ("MEETING_MANAGEMENT".equals(servicePlan))
+        {
+            return createIndependentSession(ctx);
+        }
+        String customTranscriptionServiceClass
+            = JigasiBundleActivator.getConfigurationService().getString(CUSTOM_TRANSCRIPTION_SERVICE_PROP, null);
         TranscriptionService service = null;
         if (customTranscriptionServiceClass != null)
         {
@@ -134,6 +137,34 @@ public class TranscriptionGateway
         outgoingSession.addListener(this);
         outgoingSession.createOutgoingCall();
 
+        return outgoingSession;
+    }
+
+    static String resolveServicePlan(String configured)
+    {
+        String plan = configured == null || configured.trim().isEmpty()
+            ? "BAILIAN" : configured.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"BAILIAN".equals(plan) && !"MEETING_MANAGEMENT".equals(plan))
+        {
+            throw new IllegalArgumentException("Unsupported transcription service plan");
+        }
+        return plan;
+    }
+
+    private TranscriptionGatewaySession createIndependentSession(CallContext ctx)
+    {
+        org.jitsi.jigasi.transcription.MeetingManagementAsrConfig config
+            = org.jitsi.jigasi.transcription.MeetingManagementAsrConfig.fetchConfigured();
+        TranscriptionService service
+            = new org.jitsi.jigasi.transcription.IndependentStreamingTranscriptionService(config);
+        if (!service.isConfiguredProperly())
+        {
+            throw new IllegalStateException("Meeting-management ASR configuration is invalid");
+        }
+        TranscriptionGatewaySession outgoingSession = new TranscriptionGatewaySession(
+            this, ctx, service, this.handler);
+        outgoingSession.addListener(this);
+        outgoingSession.createOutgoingCall();
         return outgoingSession;
     }
 

@@ -16,6 +16,9 @@ public final class AsrConfigClient
         public String apiKey;
         public String workspaceId;
         public String model;
+        public String servicePlan = "BAILIAN";
+        public String asrWebSocketUrl;
+        public String directToken;
     }
 
     private AsrConfigClient() { }
@@ -23,7 +26,9 @@ public final class AsrConfigClient
     public static Config fetchConfigured()
     {
         String url = System.getenv().getOrDefault("JIGASI_BAILIAN_ASR_CONFIG_URL", DEFAULT_URL);
-        return fetch(url);
+        Config config = fetch(url);
+        config.servicePlan = "BAILIAN";
+        return config;
     }
 
     static Config fetch(String url)
