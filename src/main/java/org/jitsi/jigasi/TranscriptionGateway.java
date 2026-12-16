@@ -94,17 +94,18 @@ public class TranscriptionGateway
         boolean bailianEnabled
             = JigasiBundleActivator.getConfigurationService()
                 .getBoolean(BAILIAN_TRANSCRIPTION_ENABLED_PROP, true);
-        TranscriptionService service = null;
         if (bailianEnabled)
         {
-            service = new BailianStreamingTranscriptionService();
-            if (!service.isConfiguredProperly())
+            org.jitsi.jigasi.transcription.AsrConfigClient.Config config
+                = org.jitsi.jigasi.transcription.AsrConfigClient.fetchConfigured();
+            if (!config.enabled)
             {
-                throw new IllegalStateException(
-                    "Bailian ASR is enabled but is not configured properly");
+                throw new IllegalStateException("Bailian ASR is disabled by API configuration");
             }
+            return createBailianSession(ctx, config);
         }
-        else if (customTranscriptionServiceClass != null)
+        TranscriptionService service = null;
+        if (customTranscriptionServiceClass != null)
         {
             try
             {
@@ -133,6 +134,22 @@ public class TranscriptionGateway
         outgoingSession.addListener(this);
         outgoingSession.createOutgoingCall();
 
+        return outgoingSession;
+    }
+
+    private TranscriptionGatewaySession createBailianSession(CallContext ctx,
+            org.jitsi.jigasi.transcription.AsrConfigClient.Config config)
+    {
+        TranscriptionService service = new BailianStreamingTranscriptionService(
+            config.apiKey, config.workspaceId, config.model);
+        if (!service.isConfiguredProperly())
+        {
+            throw new IllegalStateException("Bailian ASR configuration is invalid");
+        }
+        TranscriptionGatewaySession outgoingSession = new TranscriptionGatewaySession(
+            this, ctx, service, this.handler);
+        outgoingSession.addListener(this);
+        outgoingSession.createOutgoingCall();
         return outgoingSession;
     }
 

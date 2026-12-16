@@ -55,7 +55,7 @@ public class BailianStreamingTranscriptionService
                  .getString(P_MODEL, DEFAULT_MODEL));
     }
 
-    BailianStreamingTranscriptionService(String apiKey, String workspaceId,
+    public BailianStreamingTranscriptionService(String apiKey, String workspaceId,
                                          String model)
     {
         this.apiKey = trimToNull(apiKey);
