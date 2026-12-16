@@ -18,6 +18,7 @@ public final class AsrConfigClient
         public String model;
         public String servicePlan = "BAILIAN";
         public String asrWebSocketUrl;
+        public int sampleRate = 16000;
         public String directToken;
     }
 
@@ -26,9 +27,7 @@ public final class AsrConfigClient
     public static Config fetchConfigured()
     {
         String url = System.getenv().getOrDefault("JIGASI_BAILIAN_ASR_CONFIG_URL", DEFAULT_URL);
-        Config config = fetch(url);
-        config.servicePlan = "BAILIAN";
-        return config;
+        return fetch(url);
     }
 
     static Config fetch(String url)
@@ -50,9 +49,17 @@ public final class AsrConfigClient
             config.apiKey = body.optString("apiKey", null);
             config.workspaceId = body.optString("workspaceId", null);
             config.model = body.optString("model", null);
-            if (config.enabled && (blank(config.apiKey) || config.apiKey.length() > 4096
+            config.servicePlan = body.optString("servicePlan", "BAILIAN");
+            config.asrWebSocketUrl = body.optString("asrWebSocketUrl", null);
+            config.sampleRate = body.optInt("sampleRate", 16000);
+            if (!"BAILIAN".equals(config.servicePlan) && !"MEETING_MANAGEMENT".equals(config.servicePlan))
+                throw new IllegalStateException("ASR config response has an unsupported service plan");
+            if ("BAILIAN".equals(config.servicePlan) && config.enabled && (blank(config.apiKey) || config.apiKey.length() > 4096
                     || blank(config.workspaceId) || !config.workspaceId.matches("[A-Za-z0-9_-]{1,128}")
                     || blank(config.model) || config.model.length() > 128))
+                throw new IllegalStateException("ASR config response is invalid");
+            if ("MEETING_MANAGEMENT".equals(config.servicePlan) && config.enabled && (!validWebSocket(config.asrWebSocketUrl)
+                    || (config.sampleRate != 16000 && config.sampleRate != 44100 && config.sampleRate != 48000)))
                 throw new IllegalStateException("ASR config response is invalid");
             return config;
         }
@@ -83,4 +90,14 @@ public final class AsrConfigClient
     }
 
     private static boolean blank(String value) { return value == null || value.trim().isEmpty(); }
+    private static boolean validWebSocket(String value)
+    {
+        try
+        {
+            URI uri = URI.create(value);
+            return ("ws".equalsIgnoreCase(uri.getScheme()) || "wss".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null && uri.getFragment() == null;
+        }
+        catch (Exception error) { return false; }
+    }
 }

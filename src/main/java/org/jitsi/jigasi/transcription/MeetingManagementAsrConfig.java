@@ -33,7 +33,7 @@ public final class MeetingManagementAsrConfig
         return from(endpoint, token, rate);
     }
 
-    static MeetingManagementAsrConfig from(String endpoint, String token, int rate)
+    public static MeetingManagementAsrConfig from(String endpoint, String token, int rate)
     {
         try
         {

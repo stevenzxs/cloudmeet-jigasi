@@ -88,13 +88,11 @@ public class TranscriptionGateway
     @Override
     public TranscriptionGatewaySession createOutgoingCall(CallContext ctx)
     {
-        String configuredPlan = JigasiBundleActivator.getConfigurationService().getString(SERVICE_PLAN_PROP, null);
-        if (configuredPlan == null || configuredPlan.trim().isEmpty())
-            configuredPlan = System.getenv("CLOUDMEET_MINUTES_SERVICE_PLAN");
-        String servicePlan = resolveServicePlan(configuredPlan);
+        org.jitsi.jigasi.transcription.AsrConfigClient.Config config
+            = org.jitsi.jigasi.transcription.AsrConfigClient.fetchConfigured();
+        String servicePlan = resolveServicePlan(config.servicePlan);
         if ("BAILIAN".equals(servicePlan))
         {
-            org.jitsi.jigasi.transcription.AsrConfigClient.Config config = org.jitsi.jigasi.transcription.AsrConfigClient.fetchConfigured();
             if (!config.enabled)
             {
                 throw new IllegalStateException("Bailian ASR is disabled by API configuration");
@@ -103,7 +101,7 @@ public class TranscriptionGateway
         }
         if ("MEETING_MANAGEMENT".equals(servicePlan))
         {
-            return createIndependentSession(ctx);
+            return createIndependentSession(ctx, config);
         }
         String customTranscriptionServiceClass
             = JigasiBundleActivator.getConfigurationService().getString(CUSTOM_TRANSCRIPTION_SERVICE_PROP, null);
@@ -151,10 +149,12 @@ public class TranscriptionGateway
         return plan;
     }
 
-    private TranscriptionGatewaySession createIndependentSession(CallContext ctx)
+    private TranscriptionGatewaySession createIndependentSession(CallContext ctx,
+            org.jitsi.jigasi.transcription.AsrConfigClient.Config apiConfig)
     {
         org.jitsi.jigasi.transcription.MeetingManagementAsrConfig config
-            = org.jitsi.jigasi.transcription.MeetingManagementAsrConfig.fetchConfigured();
+            = org.jitsi.jigasi.transcription.MeetingManagementAsrConfig.from(apiConfig.asrWebSocketUrl,
+                System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_DIRECT_TOKEN", ""), apiConfig.sampleRate);
         TranscriptionService service
             = new org.jitsi.jigasi.transcription.IndependentStreamingTranscriptionService(config);
         if (!service.isConfiguredProperly())
