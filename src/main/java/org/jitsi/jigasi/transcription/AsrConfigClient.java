@@ -43,7 +43,22 @@ public final class AsrConfigClient
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(3)).GET().build();
             HttpResponse<String> response = sendWithBoundedRetry(client, request);
             if (response.statusCode() != 200) throw new IllegalStateException("ASR config request failed");
-            JSONObject body = new JSONObject(response.body());
+            return parse(response.body());
+        }
+        catch (InterruptedException error)
+        {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("ASR config request interrupted");
+        }
+        catch (IllegalStateException error) { throw error; }
+        catch (Exception error) { throw new IllegalStateException("ASR config is unavailable"); }
+    }
+
+    static Config parse(String json)
+    {
+        try
+        {
+            JSONObject body = new JSONObject(json);
             Config config = new Config();
             config.enabled = body.optBoolean("enabled", false);
             config.apiKey = body.optString("apiKey", null);
@@ -62,11 +77,6 @@ public final class AsrConfigClient
                     || (config.sampleRate != 16000 && config.sampleRate != 44100 && config.sampleRate != 48000)))
                 throw new IllegalStateException("ASR config response is invalid");
             return config;
-        }
-        catch (InterruptedException error)
-        {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("ASR config request interrupted");
         }
         catch (IllegalStateException error) { throw error; }
         catch (Exception error) { throw new IllegalStateException("ASR config is unavailable"); }
