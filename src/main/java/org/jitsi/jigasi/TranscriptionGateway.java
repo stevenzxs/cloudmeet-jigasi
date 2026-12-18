@@ -101,7 +101,8 @@ public class TranscriptionGateway
         }
         if ("MEETING_MANAGEMENT".equals(servicePlan))
         {
-            return createIndependentSession(ctx, config);
+            return createIndependentSession(ctx, toMeetingManagementConfig(config,
+                Boolean.parseBoolean(System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_INSECURE_TLS", "false"))));
         }
         String customTranscriptionServiceClass
             = JigasiBundleActivator.getConfigurationService().getString(CUSTOM_TRANSCRIPTION_SERVICE_PROP, null);
@@ -149,12 +150,16 @@ public class TranscriptionGateway
         return plan;
     }
 
-    private TranscriptionGatewaySession createIndependentSession(CallContext ctx,
-            org.jitsi.jigasi.transcription.AsrConfigClient.Config apiConfig)
+    static org.jitsi.jigasi.transcription.MeetingManagementAsrConfig toMeetingManagementConfig(
+            org.jitsi.jigasi.transcription.AsrConfigClient.Config apiConfig, boolean insecureTls)
     {
-        org.jitsi.jigasi.transcription.MeetingManagementAsrConfig config
-            = org.jitsi.jigasi.transcription.MeetingManagementAsrConfig.from(apiConfig.asrWebSocketUrl,
-                System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_DIRECT_TOKEN", ""), apiConfig.sampleRate);
+        return org.jitsi.jigasi.transcription.MeetingManagementAsrConfig.from(apiConfig.asrWebSocketUrl,
+            System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_DIRECT_TOKEN", ""), apiConfig.sampleRate, insecureTls);
+    }
+
+    private TranscriptionGatewaySession createIndependentSession(CallContext ctx,
+            org.jitsi.jigasi.transcription.MeetingManagementAsrConfig config)
+    {
         TranscriptionService service
             = new org.jitsi.jigasi.transcription.IndependentStreamingTranscriptionService(config);
         if (!service.isConfiguredProperly())

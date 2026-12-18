@@ -2,6 +2,7 @@ package org.jitsi.jigasi;
 
 import org.junit.Test;
 import org.jitsi.jigasi.transcription.AsrConfigClient;
+import org.jitsi.jigasi.transcription.MeetingManagementAsrConfig;
 
 import static org.junit.Assert.*;
 
@@ -50,5 +51,18 @@ public class TranscriptionGatewayProviderTest
         config.sampleRate = 44100;
         assertEquals(44100, config.sampleRate);
         assertNull(config.directToken);
+    }
+
+    @Test
+    public void meetingManagementPlanPreservesExplicitInsecureTlsSetting()
+    {
+        AsrConfigClient.Config apiConfig = new AsrConfigClient.Config();
+        apiConfig.servicePlan = "MEETING_MANAGEMENT";
+        apiConfig.asrWebSocketUrl = "wss://asr.example.test/v1/asr/stream/direct";
+        apiConfig.sampleRate = 16000;
+
+        MeetingManagementAsrConfig config = TranscriptionGateway.toMeetingManagementConfig(apiConfig, true);
+
+        assertTrue(config.insecureTls);
     }
 }

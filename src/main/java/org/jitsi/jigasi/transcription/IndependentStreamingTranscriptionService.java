@@ -4,6 +4,7 @@ import org.eclipse.jetty.websocket.api.StatusCode;
 import org.eclipse.jetty.websocket.api.WebSocketAdapter;
 import org.eclipse.jetty.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.websocket.client.WebSocketClient;
+import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.jitsi.utils.logging.Logger;
 import org.json.JSONObject;
 
@@ -39,7 +40,7 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
     private final class Session implements StreamingRecognitionSession
     {
         private final Participant participant;
-        private final WebSocketClient client = new WebSocketClient();
+        private final WebSocketClient client;
         private final Socket socket = new Socket();
         private final CopyOnWriteArrayList<TranscriptionListener> listeners = new CopyOnWriteArrayList<>();
         private final ThreadPoolExecutor sender = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -55,7 +56,21 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
         private volatile Amr1FrameEncoder encoder;
         private final MeetingAsrPcmAdapter pcmAdapter = new MeetingAsrPcmAdapter(config.sampleRate);
 
-        Session(Participant participant) { this.participant = participant; }
+        Session(Participant participant)
+        {
+            this.participant = participant;
+            if (config.insecureTls && "wss".equalsIgnoreCase(config.endpoint.getScheme()))
+            {
+                logger.warn("Meeting-management ASR TLS certificate verification is DISABLED for this Jigasi process");
+                SslContextFactory ssl = new SslContextFactory(true);
+                ssl.setTrustAll(true);
+                client = new WebSocketClient(ssl);
+            }
+            else
+            {
+                client = new WebSocketClient();
+            }
+        }
 
         @Override public void sendRequest(TranscriptionRequest request)
         {

@@ -9,12 +9,14 @@ public final class MeetingManagementAsrConfig
     public final URI endpoint;
     public final String directToken;
     public final int sampleRate;
+    public final boolean insecureTls;
 
-    private MeetingManagementAsrConfig(URI endpoint, String directToken, int sampleRate)
+    private MeetingManagementAsrConfig(URI endpoint, String directToken, int sampleRate, boolean insecureTls)
     {
         this.endpoint = endpoint;
         this.directToken = directToken;
         this.sampleRate = sampleRate;
+        this.insecureTls = insecureTls;
     }
 
     public static MeetingManagementAsrConfig fetchConfigured()
@@ -27,13 +29,21 @@ public final class MeetingManagementAsrConfig
                 System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_DIRECT_TOKEN", ""));
         String rateValue = configuration.getString("org.jitsi.jigasi.transcription.meetingManagement.sampleRate",
                 System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_SAMPLE_RATE", "16000"));
+        boolean insecureTls = Boolean.parseBoolean(configuration.getString(
+                "org.jitsi.jigasi.transcription.meetingManagement.insecureTls",
+                System.getenv().getOrDefault("MEETING_MANAGEMENT_ASR_INSECURE_TLS", "false")));
         int rate;
         try { rate = Integer.parseInt(rateValue); }
         catch (NumberFormatException error) { throw new IllegalStateException("Invalid meeting-management ASR sample rate"); }
-        return from(endpoint, token, rate);
+        return from(endpoint, token, rate, insecureTls);
     }
 
     public static MeetingManagementAsrConfig from(String endpoint, String token, int rate)
+    {
+        return from(endpoint, token, rate, false);
+    }
+
+    public static MeetingManagementAsrConfig from(String endpoint, String token, int rate, boolean insecureTls)
     {
         try
         {
@@ -50,7 +60,7 @@ public final class MeetingManagementAsrConfig
             if (token != null && !token.isBlank() && (query == null || !query.matches("(?:^|&)token=[^&]*(?:&|$).*")))
                 queryParts.add("token=" + java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8));
             URI configured = new URI(uri.getScheme(), uri.getRawAuthority(), uri.getRawPath(), String.join("&", queryParts), null);
-            return new MeetingManagementAsrConfig(configured, token == null ? "" : token, rate);
+            return new MeetingManagementAsrConfig(configured, token == null ? "" : token, rate, insecureTls);
         }
         catch (Exception error) { throw new IllegalStateException("Meeting-management ASR endpoint configuration is invalid"); }
     }
