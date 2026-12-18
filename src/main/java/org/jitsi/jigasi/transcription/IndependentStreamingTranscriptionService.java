@@ -53,7 +53,7 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
         private volatile org.eclipse.jetty.websocket.api.Session connection;
         private volatile boolean failed;
         private volatile Amr1FrameEncoder encoder;
-        private volatile int sourceRate;
+        private final MeetingAsrPcmAdapter pcmAdapter = new MeetingAsrPcmAdapter(config.sampleRate);
 
         Session(Participant participant) { this.participant = participant; }
 
@@ -71,18 +71,18 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                 byte[] audio = request.getAudio();
                 AudioFormat format = request.getFormat();
                 if (audio == null || audio.length == 0) return;
-                if (format == null || !"LINEAR".equalsIgnoreCase(format.getEncoding())
-                        || format.getChannels() != 1 || format.getSampleSizeInBits() != 16
-                        || (format.getEndian() != AudioFormat.LITTLE_ENDIAN && format.getEndian() != AudioFormat.NOT_SPECIFIED)
-                        || format.getSampleRate() != config.sampleRate || (audio.length & 1) != 0)
-                    throw new IllegalArgumentException("ASR requires mono PCM S16LE at configured sample rate; conversion is unavailable");
+                byte[] convertedAudio = pcmAdapter.convert(audio, format);
                 if (connection == null) connect();
                 if (failed || connection == null || !connection.isOpen()) return;
-                if (encoder == null) { sourceRate = (int) format.getSampleRate(); encoder = new Amr1FrameEncoder(sourceRate); }
-                for (byte[] packet : encoder.accept(audio))
+                if (encoder == null) encoder = new Amr1FrameEncoder(config.sampleRate);
+                for (byte[] packet : encoder.accept(convertedAudio))
                     connection.getRemote().sendBytes(ByteBuffer.wrap(packet));
             }
-            catch (Exception error) { fail("audio-send"); }
+            catch (Exception error)
+            {
+                logger.warn("Meeting-management ASR audio-send failed (" + error.getClass().getSimpleName() + ")");
+                fail("audio-send");
+            }
         }
 
         private void connect() throws Exception
