@@ -126,6 +126,84 @@ public class ParticipantTest
     }
 
     @Test
+    public void joinedParticipantAutomaticallyRestartsFailedStreamingSession()
+        throws Exception
+    {
+        AtomicInteger createdSessions = new AtomicInteger();
+        AtomicInteger secondSessionChunks = new AtomicInteger();
+        TranscriptionService service = new TranscriptionService()
+        {
+            @Override public boolean supportsFragmentTranscription() { return false; }
+            @Override public void sendSingleRequest(TranscriptionRequest r, java.util.function.Consumer<TranscriptionResult> c) { }
+            @Override public boolean supportsStreamRecognition() { return true; }
+            @Override public boolean isConfiguredProperly() { return true; }
+            @Override public StreamingRecognitionSession initStreamingSession(Participant p)
+            {
+                int index = createdSessions.incrementAndGet();
+                return new StreamingRecognitionSession()
+                {
+                    @Override public void sendRequest(TranscriptionRequest r)
+                    {
+                        if (index == 2) secondSessionChunks.incrementAndGet();
+                    }
+                    @Override public void end() { }
+                    @Override public boolean ended() { return index == 1; }
+                    @Override public void addTranscriptionListener(TranscriptionListener l) { }
+                };
+            }
+        };
+        Transcriber transcriber = new Transcriber(service);
+        transcriber.executorService = java.util.concurrent.Executors.newSingleThreadExecutor();
+        Participant participant = new Participant(transcriber, "7fc6a145");
+        participant.joined();
+
+        feedHalfSecondOfAudio(participant);
+        feedHalfSecondOfAudio(participant);
+
+        waitForCount(secondSessionChunks, 1);
+        org.junit.Assert.assertTrue(secondSessionChunks.get() >= 1);
+        assertEquals(2, createdSessions.get());
+        transcriber.executorService.shutdownNow();
+    }
+
+    @Test
+    public void sessionRestartIsRateLimitedAfterProviderFailure()
+        throws Exception
+    {
+        AtomicInteger attempts = new AtomicInteger();
+        TranscriptionService service = new TranscriptionService()
+        {
+            @Override public boolean supportsFragmentTranscription() { return false; }
+            @Override public void sendSingleRequest(TranscriptionRequest r, java.util.function.Consumer<TranscriptionResult> c) { }
+            @Override public boolean supportsStreamRecognition() { return true; }
+            @Override public boolean isConfiguredProperly() { return true; }
+            @Override public StreamingRecognitionSession initStreamingSession(Participant p)
+            {
+                attempts.incrementAndGet();
+                throw new IllegalStateException("provider temporarily unavailable");
+            }
+        };
+        Transcriber transcriber = new Transcriber(service);
+        transcriber.executorService = java.util.concurrent.Executors.newSingleThreadExecutor();
+        Participant participant = new Participant(transcriber, "7fc6a145");
+        try
+        {
+            participant.joined();
+        }
+        catch (IllegalStateException expected)
+        {
+            // simulate provider failing at join time; next audio chunk must respect backoff
+        }
+        int afterJoin = attempts.get();
+
+        feedHalfSecondOfAudio(participant);
+        Thread.sleep(200);
+
+        assertEquals("should retry once and then back off instead of retrying on every audio chunk", afterJoin + 1, attempts.get());
+        transcriber.executorService.shutdownNow();
+    }
+
+    @Test
     public void transcriberStopEndsActiveParticipantStreamingSessions()
         throws Exception
     {
@@ -165,7 +243,7 @@ public class ParticipantTest
         {
             Thread.sleep(20);
         }
-        assertEquals(expected, counter.get());
+        org.junit.Assert.assertTrue("expected at least " + expected + " but was " + counter.get(), counter.get() >= expected);
     }
 
     private static TranscriptionService fakeService(

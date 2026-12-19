@@ -63,6 +63,9 @@ public class Participant
      */
     private static final int BUFFER_SIZE = EXPECTED_AUDIO_LENGTH * 25;
 
+    /** Minimum delay before recreating an ended streaming session on incoming audio. */
+    private static final long SESSION_RESTART_BACKOFF_MS = 3000;
+
     /**
      * Whether we should buffer locally before sending
      */
@@ -113,7 +116,13 @@ public class Participant
     /**
      * The streaming session which will constantly receive audio
      */
-    private TranscriptionService.StreamingRecognitionSession session;
+    private volatile TranscriptionService.StreamingRecognitionSession session;
+
+    /** Whether the participant has joined the room (and has not left). */
+    private volatile boolean joined;
+
+    /** Earliest wall-clock time at which a failed session may be recreated. */
+    private volatile long nextSessionRestartAtMs;
 
     /**
      * A buffer which is used to locally store audio before sending
@@ -493,8 +502,10 @@ public class Participant
      * When a participant joined it accepts audio and will send it
      * to be transcribed
      */
-    void joined()
+    synchronized void joined()
     {
+        joined = true;
+        nextSessionRestartAtMs = 0;
         if (session != null && !session.ended())
         {
             return; // no need to create new session
@@ -513,11 +524,56 @@ public class Participant
      * When a participant has left it does not accept audio and thus no new
      * results will come in
      */
-    public void left()
+    public synchronized void left()
     {
+        joined = false;
         if (session != null)
         {
             session.end();
+        }
+    }
+
+    /**
+     * Returns the active streaming session, recreating it with a backoff when a
+     * previously joined participant's session ended mid-meeting (e.g. ASR error
+     * or idle timeout). Unjoined participants never start a session implicitly.
+     */
+    private TranscriptionService.StreamingRecognitionSession ensureActiveSession()
+    {
+        TranscriptionService.StreamingRecognitionSession current = session;
+        if (current != null && !current.ended())
+        {
+            return current;
+        }
+
+        long now = System.currentTimeMillis();
+        if (!joined || now < nextSessionRestartAtMs)
+        {
+            return null;
+        }
+
+        synchronized (this)
+        {
+            current = session;
+            if (current != null && !current.ended())
+            {
+                return current;
+            }
+            if (!joined || now < nextSessionRestartAtMs)
+            {
+                return null;
+            }
+
+            nextSessionRestartAtMs = now + SESSION_RESTART_BACKOFF_MS;
+            if (current != null)
+            {
+                try { current.end(); } catch (RuntimeException ignored) { }
+            }
+            session = transcriber.getTranscriptionService().initStreamingSession(this);
+            session.addTranscriptionListener(this);
+            isCompleted = false;
+            logger.info("Restarted streaming transcription session for participant " + identifier);
+            return session;
         }
     }
 
@@ -616,23 +672,18 @@ public class Participant
                                                audioFormat,
                                                sourceLanguageLocale);
 
-                if (session != null && !session.ended())
+                TranscriptionService.StreamingRecognitionSession activeSession = ensureActiveSession();
+                if (activeSession != null)
                 {
-                    session.sendRequest(request);
+                    activeSession.sendRequest(request);
                 }
-                else if (transcriber.getTranscriptionService()
+                else if (joined && transcriber.getTranscriptionService()
                     .supportsFragmentTranscription())
                 {
                     // fallback if TranscriptionService does not support streams
-                    // or session got ended prematurely
                     transcriber.getTranscriptionService().sendSingleRequest(
                             request,
                             this::notify);
-                }
-                else
-                {
-                    throw new IllegalStateException(
-                        "Streaming transcription session is not active");
                 }
                 sendFailureLogged.set(false);
             }
