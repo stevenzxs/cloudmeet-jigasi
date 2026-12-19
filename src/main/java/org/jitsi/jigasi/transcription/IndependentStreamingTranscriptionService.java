@@ -12,10 +12,8 @@ import javax.media.format.AudioFormat;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -48,7 +46,7 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                 (r, executor) -> fail("audio-backpressure"));
         private final AtomicBoolean ended = new AtomicBoolean();
         private final AtomicBoolean completed = new AtomicBoolean();
-        private final AtomicLong resultIds = new AtomicLong();
+        private final MeetingAsrMessageIds messageIds = new MeetingAsrMessageIds();
         private final Set<Long> finalSequences = ConcurrentHashMap.newKeySet();
         private final CountDownLatch ready = new CountDownLatch(1);
         private volatile org.eclipse.jetty.websocket.api.Session connection;
@@ -156,11 +154,10 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                     String text = event.optString("text", "");
                     if (text.isBlank()) return;
                     TranscriptionResult result = new TranscriptionResult(participant,
-                            UUID.nameUUIDFromBytes(("meeting-asr:" + (interim ? "partial:" + resultIds.get() : sequence)).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                            messageIds.forResult(interim),
                             interim, participant == null ? "und" : participant.getSourceLanguage(), 0,
                             new TranscriptionAlternative(text));
                     for (TranscriptionListener listener : listeners) listener.notify(result);
-                    if (interim) resultIds.incrementAndGet();
                 }
             }
             catch (RuntimeException error) { fail("invalid-server-event"); }
