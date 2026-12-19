@@ -133,7 +133,8 @@ public class Transcript
     {
         if(started != null && !result.isInterim())
         {
-            SpeechEvent speechEvent = new SpeechEvent(Instant.now(), result);
+            Instant timestamp = result.getTimestamp() != null ? result.getTimestamp() : Instant.now();
+            SpeechEvent speechEvent = new SpeechEvent(timestamp, result);
             speechEvents.add(speechEvent);
         }
     }

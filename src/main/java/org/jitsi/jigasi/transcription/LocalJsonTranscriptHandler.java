@@ -250,7 +250,8 @@ public class LocalJsonTranscriptHandler
         TranscriptionResult result)
     {
         JSONObject eventObject = new JSONObject();
-        SpeechEvent event = new SpeechEvent(Instant.now(), result);
+        Instant timestamp = result.getTimestamp() != null ? result.getTimestamp() : Instant.now();
+        SpeechEvent event = new SpeechEvent(timestamp, result);
 
         addEventDescriptions(eventObject, event);
         addAlternatives(eventObject, event);

@@ -47,7 +47,14 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
         private final AtomicBoolean ended = new AtomicBoolean();
         private final AtomicBoolean completed = new AtomicBoolean();
         private final MeetingAsrMessageIds messageIds = new MeetingAsrMessageIds();
+        private final AsrTimelineClock timelineClock = new AsrTimelineClock();
         private final Set<Long> finalSequences = ConcurrentHashMap.newKeySet();
+        private long packetsSent;
+        private long pcmBytesSent;
+        private long partialsSeen;
+        private long finalsSeen;
+        private long lastAudioSentAtMs;
+        private long lastStatsLogAtMs;
         private final CountDownLatch ready = new CountDownLatch(1);
         private volatile org.eclipse.jetty.websocket.api.Session connection;
         private volatile boolean failed;
@@ -90,6 +97,7 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                 if (encoder == null) encoder = new Amr1FrameEncoder(config.sampleRate);
                 for (byte[] packet : encoder.accept(convertedAudio))
                     connection.getRemote().sendBytes(ByteBuffer.wrap(packet));
+                recordAudioSent(convertedAudio.length);
             }
             catch (Exception error)
             {
@@ -144,7 +152,13 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                 JSONObject event = new JSONObject(message);
                 String type = event.optString("type");
                 if ("ready".equals(type)) ready.countDown();
-                else if ("done".equals(type)) socket.done.countDown();
+                else if ("done".equals(type))
+                {
+                    logger.info("Meeting ASR done: reason=" + event.optString("reason", "unknown")
+                            + " segments=" + event.optInt("segments", -1)
+                            + " chars=" + event.optInt("chars", -1));
+                    socket.done.countDown();
+                }
                 else if ("error".equals(type)) fail("server-error-" + event.optString("code", "unknown"));
                 else if ("partial".equals(type) || "final".equals(type))
                 {
@@ -153,14 +167,37 @@ public final class IndependentStreamingTranscriptionService implements Transcrip
                     if (!interim && sequence >= 0 && !finalSequences.add(sequence)) return;
                     String text = event.optString("text", "");
                     if (text.isBlank()) return;
+                    if (interim) partialsSeen++; else finalsSeen++;
                     TranscriptionResult result = new TranscriptionResult(participant,
                             messageIds.forResult(interim),
                             interim, participant == null ? "und" : participant.getSourceLanguage(), 0,
                             new TranscriptionAlternative(text));
+                    result.setTimestamp(timelineClock.toWallClock(
+                            System.currentTimeMillis(), event.optLong("start", -1), config.sampleRate * 2L / 1000));
                     for (TranscriptionListener listener : listeners) listener.notify(result);
                 }
             }
             catch (RuntimeException error) { fail("invalid-server-event"); }
+        }
+
+        private synchronized void recordAudioSent(int byteCount)
+        {
+            long now = System.currentTimeMillis();
+            if (lastAudioSentAtMs > 0 && now - lastAudioSentAtMs > 5000)
+            {
+                logger.info("Meeting ASR audio resumed after " + ((now - lastAudioSentAtMs) / 1000)
+                        + "s silence; totalPackets=" + packetsSent + " finals=" + finalsSeen);
+            }
+            lastAudioSentAtMs = now;
+            packetsSent++;
+            pcmBytesSent += byteCount;
+            timelineClock.onAudioSent(now, byteCount, config.sampleRate * 2L / 1000);
+            if (now - lastStatsLogAtMs >= 15000)
+            {
+                lastStatsLogAtMs = now;
+                logger.info("Meeting ASR audio stats: packets=" + packetsSent
+                        + " pcmBytes=" + pcmBytesSent + " partials=" + partialsSeen + " finals=" + finalsSeen);
+            }
         }
 
         private void fail(String code)

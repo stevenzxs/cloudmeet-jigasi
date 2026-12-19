@@ -17,6 +17,7 @@
  */
 package org.jitsi.jigasi.transcription;
 
+import java.time.Instant;
 import java.util.*;
 
 /**
@@ -68,6 +69,21 @@ public class TranscriptionResult
      * The default of 0.0 is a sentinel value indicating stability was not set.
      */
     private double stability;
+
+    /**
+     * Optional wall-clock time of the spoken audio (when known from the ASR stream).
+     */
+    private Instant timestamp;
+
+    public Instant getTimestamp()
+    {
+        return timestamp;
+    }
+
+    public void setTimestamp(Instant timestamp)
+    {
+        this.timestamp = timestamp;
+    }
 
     /**
      * Create a TranscriptionResult
